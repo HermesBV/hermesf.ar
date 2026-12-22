@@ -5,7 +5,7 @@
 	"type": "module",
 	"description": "La web personal de Hermes Fernández, con la vBiblioteca y su panel",
 	"engines": {
-		"node": ">=22"
+		"node": ">=22.23.4"
 	},
 	"scripts": {
 		"dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",

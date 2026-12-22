@@ -1,0 +1,17 @@
+[Unit]
+Description=Respaldo diario de hermesf.ar (base y media)
+
+[Service]
+Type=oneshot
+User=hermesfar
+Group=hermesfar
+WorkingDirectory=/opt/hermesfar/actual
+Environment=HERMESFAR_DATOS=/var/lib/hermesfar
+ExecStart=/usr/bin/node /opt/hermesfar/actual/scripts/respaldo.ts /var/backups/hermesfar
+UMask=0077
+# La base está en modo WAL: aun para leerla, SQLite necesita escribir su archivo -shm.
+ReadWritePaths=/var/backups/hermesfar /var/lib/hermesfar
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

@@ -1,0 +1,55 @@
+# Un solo Caddy en el VPS (instalado como servicio del sistema) para los dos sitios: hermesf.ar y ERP-H.
+# Va en /etc/caddy/Caddyfile. ERP-H corre en su contenedor sin su propio Caddy (sin COMPOSE_PROFILES=web) y publica
+# 127.0.0.1:8765; hermesf.ar corre con systemd en 127.0.0.1:4321. Caddy saca y renueva los certificados solo.
+#
+# Cambiá erph.ejemplo.duckdns.org por el dominio real de ERP-H. Para probar antes del cambio de dominio, dejá solo el
+# bloque de nuevo.hermesf.ar (receta §5).
+
+{
+	# Opcional: un correo para los avisos de vencimiento de certificados (email <dirección>).
+	servers {
+		# Caddy agrega la IP real del visitante a X-Forwarded-For y descarta la que diga traer el visitante.
+		trusted_proxies static private_ranges
+	}
+}
+
+(hermesfar) {
+	encode zstd gzip
+	# Los formularios de subida (escritos, imágenes, Excel) admiten hasta 45 MB; el resto, 1 MB.
+	@subidas path /panel/escritos /panel/escritos/* /panel/archivos /panel/contenido /panel/biblioteca/importar
+	request_body @subidas {
+		max_size 45MB
+	}
+	@resto not path /panel/escritos /panel/escritos/* /panel/archivos /panel/contenido /panel/biblioteca/importar
+	request_body @resto {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:4321 {
+		header_up X-Forwarded-For {remote_host}
+	}
+	header -Server
+	log {
+		output file /var/log/caddy/hermesfar.log {
+			roll_size 20MiB
+			roll_keep 10
+		}
+	}
+}
+
+hermesf.ar {
+	import hermesfar
+}
+
+nuevo.hermesf.ar {
+	import hermesfar
+}
+
+www.hermesf.ar {
+	redir https://hermesf.ar{uri} permanent
+}
+
+erph.ejemplo.duckdns.org {
+	encode zstd gzip
+	request_header -Tailscale-User-Login
+	reverse_proxy 127.0.0.1:8765
+}
