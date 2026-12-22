@@ -1,6 +1,7 @@
 /** Lo que comparten las páginas y la API de acceso: la cookie, el origen del pedido, los formularios y los permisos. */
 
 import type { AstroCookies } from 'astro';
+import { enProduccion } from '../config.ts';
 import { igualesSeguro } from './cripto.ts';
 import { COOKIE_SESION, crearSesion, opcionesCookie, reautenticadaHacePoco } from './sesiones.ts';
 import type { Origen, Rol, SesionActiva, UsuarioActivo } from './tipos.ts';
@@ -59,9 +60,30 @@ export const formularioPanel = async (ctx: Contexto & { request: Request }, perm
 	return f;
 };
 
-/** Después de una acción que salió bien, volver a la página por GET (así recargar no la repite). */
+/**
+ * El aviso de «listo» del panel viaja en una cookie de un solo uso que pone el servidor, no en la dirección: un link con
+ * `?aviso=…` armado por otro no puede mostrar un mensaje falso con cara de oficial.
+ */
+export const COOKIE_AVISO = enProduccion ? '__Host-hf_aviso' : 'hf_aviso';
+const opcionesAviso = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: enProduccion };
+
+/** Después de una acción que salió bien, volver a la página por GET (así recargar no la repite), con el aviso. */
 export const despuesDe = (ruta: string, aviso: string): Response =>
-	new Response(null, { status: 303, headers: { Location: `${ruta}${ruta.includes('?') ? '&' : '?'}aviso=${encodeURIComponent(aviso)}`, 'Cache-Control': 'no-store' } });
+	new Response(null, {
+		status: 303,
+		headers: {
+			Location: ruta,
+			'Set-Cookie': `${COOKIE_AVISO}=${encodeURIComponent(aviso.slice(0, 300))}; Path=/; Max-Age=60; HttpOnly; SameSite=Strict${enProduccion ? '; Secure' : ''}`,
+			'Cache-Control': 'no-store',
+		},
+	});
+
+/** Lee el aviso pendiente y lo borra. */
+export const tomarAviso = (cookies: AstroCookies): string | null => {
+	const aviso = cookies.get(COOKIE_AVISO)?.value ?? null;
+	if (aviso !== null) cookies.delete(COOKIE_AVISO, opcionesAviso);
+	return aviso;
+};
 
 export const noPermitido = (): Response =>
 	new Response('No tenés permiso para esto.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });

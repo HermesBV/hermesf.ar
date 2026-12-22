@@ -24,21 +24,23 @@ export const registrar = (r: Registro): void => {
 };
 
 /**
- * El límite de intentos: 5 fallos en 15 minutos (por IP o por nombre de usuario) frenan 15 minutos; 15 fallos en una
- * hora frenan una hora. Devuelve cuántos segundos falta esperar, o 0.
+ * El límite de intentos. Por IP: 5 fallos en 15 minutos frenan 15 minutos; 15 en una hora, una hora. Por nombre de
+ * usuario, el doble (10 y 30): así alguien de afuera no le bloquea el respaldo a Hermes con cinco intentos, y adivinar
+ * igual queda frenado. Devuelve cuántos segundos falta esperar, o 0.
  */
 export const LIMITES = [
 	{ ventana: 15 * 60, fallos: 5 },
 	{ ventana: 60 * 60, fallos: 15 },
 ];
+const FACTOR_USUARIO = 2;
 
 export const segundosFrenado = (origen: Origen, nombre?: string | null): number => {
 	let espera = 0;
-	for (const { ventana, fallos } of LIMITES) {
+	for (const { ventana, fallos: base } of LIMITES) {
 		const desde = new Date(Date.now() - ventana * 1000).toISOString();
-		const consultas: Array<[string, string]> = [['ip', origen.ip]];
-		if (nombre) consultas.push(['nombre_intentado', nombre.toLowerCase()]);
-		for (const [columna, valor] of consultas) {
+		const consultas: Array<[string, string, number]> = [['ip', origen.ip, base]];
+		if (nombre) consultas.push(['nombre_intentado', nombre.toLowerCase(), base * FACTOR_USUARIO]);
+		for (const [columna, valor, fallos] of consultas) {
 			const filas = db().prepare(`SELECT cuando FROM accesos WHERE ${columna} = ? AND resultado = 'fallo' AND cuando > ? ORDER BY cuando DESC LIMIT ?`)
 				.all(valor, desde, fallos) as Array<{ cuando: string }>;
 			if (filas.length >= fallos) {
@@ -49,6 +51,35 @@ export const segundosFrenado = (origen: Origen, nombre?: string | null): number 
 		}
 	}
 	return espera;
+};
+
+/**
+ * Los intentos con contraseña en curso (en memoria, antes de esperar a argon2): sin esto, una ráfaga de pedidos
+ * simultáneos pasaría entera el control del límite antes de que se anote el primer fallo.
+ */
+const enCurso = new Map<string, number>();
+const MAX_EN_CURSO = 2;
+
+/** Ocupa un lugar para un intento de esa IP y ese usuario; devuelve cómo liberarlo, o null si ya hay demasiados. */
+export const ocuparIntento = (origen: Origen, nombre: string): (() => void) | null => {
+	const claves = [`ip:${origen.ip}`, `u:${nombre.toLowerCase()}`];
+	if (claves.some((k) => (enCurso.get(k) || 0) >= MAX_EN_CURSO)) return null;
+	for (const k of claves) enCurso.set(k, (enCurso.get(k) || 0) + 1);
+	return () => {
+		for (const k of claves) {
+			const n = (enCurso.get(k) || 1) - 1;
+			if (n) enCurso.set(k, n); else enCurso.delete(k);
+		}
+	};
+};
+
+/** Borra el registro de más de un año y los desafíos vencidos. Corre a lo sumo una vez por día. */
+let ultimaPoda = 0;
+export const podarRegistroSiToca = (): void => {
+	if (Date.now() - ultimaPoda < 86400 * 1000) return;
+	ultimaPoda = Date.now();
+	db().prepare('DELETE FROM accesos WHERE cuando < ?').run(new Date(Date.now() - 365 * 86400 * 1000).toISOString());
+	db().prepare('DELETE FROM desafios WHERE vence_en < ?').run(new Date().toISOString());
 };
 
 export const mensajeFrenado = (segundos: number): string =>

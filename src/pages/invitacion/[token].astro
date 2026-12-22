@@ -35,7 +35,8 @@ if (Astro.request.method === 'POST') {
 }
 
 const invitacion = cuentaNueva ? null : invitacionVigente(token);
-if (!invitacion && !cuentaNueva && Astro.request.method === 'GET') registrar({ evento: 'invitacion-invalida', resultado: 'fallo', origen });
+// Abrir un link viejo se anota, pero no cuenta como intento fallido (no frena a quien lo abrió por error).
+if (!invitacion && !cuentaNueva && Astro.request.method === 'GET') registrar({ evento: 'invitacion-invalida', resultado: 'info', origen });
 const queHace = invitacion?.rol === 'admin'
 	? { titulo: 'Administrador del sitio', texto: 'Vas a poder cambiar todo: la biblioteca, los textos, los escritos y quién entra.' }
 	: { titulo: 'Editor de la vBiblioteca', texto: 'Vas a poder cargar y editar libros y anotar préstamos. Lo demás del sitio no cambia.' };

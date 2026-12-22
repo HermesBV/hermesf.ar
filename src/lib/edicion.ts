@@ -193,22 +193,27 @@ export const minutosDeLectura = (a: Archivo): number | null => {
 	}
 };
 
-export const crearObra = (d: DatosObra, archivo: Archivo | null): number =>
-	escribirContenido((b) => {
+export const crearObra = (d: DatosObra, archivo: Archivo | null): number => {
+	// pdftotext puede tardar: se corre antes de abrir la transacción, no adentro.
+	const minutos = archivo ? minutosDeLectura(archivo) : null;
+	return escribirContenido((b) => {
 		const base = d.tipo === 'informe' && d.numero ? `informe-coyuntura-${d.numero}` : slugDe(d.titulo) || 'obra';
 		return Number(b.prepare(`INSERT INTO obras (slug, tipo, titulo, serie, numero, fecha, lugar, resumen_md, archivo_id, minutos_lectura, publicada)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(slugLibre(base), d.tipo, d.titulo, d.serie, d.numero, d.fecha, d.lugar, d.resumen_md,
-			archivo?.id ?? null, archivo ? minutosDeLectura(archivo) : null, d.publicada ? 1 : 0).lastInsertRowid);
+			archivo?.id ?? null, minutos, d.publicada ? 1 : 0).lastInsertRowid);
 	});
+};
 
 /** Edita una obra. El slug (y por lo tanto su dirección pública) no cambia. Con `archivo`, lo reemplaza. */
-export const editarObra = (id: number, d: DatosObra, archivo: Archivo | null): boolean =>
-	escribirContenido((b) => {
+export const editarObra = (id: number, d: DatosObra, archivo: Archivo | null): boolean => {
+	const minutos = archivo ? minutosDeLectura(archivo) : null;
+	return escribirContenido((b) => {
 		const cambios = b.prepare(`UPDATE obras SET tipo = ?, titulo = ?, serie = ?, numero = ?, fecha = ?, lugar = ?, resumen_md = ?, publicada = ?, actualizada_en = ? WHERE id = ?`)
 			.run(d.tipo, d.titulo, d.serie, d.numero, d.fecha, d.lugar, d.resumen_md, d.publicada ? 1 : 0, ahora(), id).changes;
-		if (cambios && archivo) b.prepare('UPDATE obras SET archivo_id = ?, minutos_lectura = ? WHERE id = ?').run(archivo.id, minutosDeLectura(archivo), id);
+		if (cambios && archivo) b.prepare('UPDATE obras SET archivo_id = ?, minutos_lectura = ? WHERE id = ?').run(archivo.id, minutos, id);
 		return cambios === 1;
 	});
+};
 
 export const borrarObra = (id: number): boolean =>
 	escribirContenido((b) => b.prepare('DELETE FROM obras WHERE id = ?').run(id).changes === 1);

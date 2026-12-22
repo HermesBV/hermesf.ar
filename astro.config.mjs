@@ -6,7 +6,9 @@ import node from '@astrojs/node';
 // La caché de las páginas vive en memoria y se vacía en cada escritura (src/lib/cache.ts).
 export default defineConfig({
 	output: 'server',
-	adapter: node({ mode: 'standalone' }),
+	// El tope de cuerpo del adaptador (1 GiB de fábrica) baja a lo que admite la subida más grande; el middleware pone
+	// topes más chicos por ruta antes de leer nada.
+	adapter: node({ mode: 'standalone', bodySizeLimit: 45 * 1024 * 1024 }),
 	site: process.env.HERMESFAR_ORIGEN || 'http://localhost:4321',
 	trailingSlash: 'never',
 	security: {

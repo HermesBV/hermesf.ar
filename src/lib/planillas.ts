@@ -95,6 +95,8 @@ export const leerXlsx = (contenido: Buffer): string[][] => {
 	const ruta = destino ? (destino.startsWith('/') ? destino.slice(1) : `xl/${destino}`) : 'xl/worksheets/sheet1.xml';
 	const hoja = leer(ruta) ?? leer('xl/worksheets/sheet1.xml');
 	if (!hoja) throw new Error('El Excel no tiene hojas');
+	// Una biblioteca de miles de libros ocupa pocos MB de XML; más que esto no es una planilla de la biblioteca.
+	if (hoja.length > 8 * 1024 * 1024) throw new Error('La hoja es demasiado grande');
 
 	const filas: string[][] = [];
 	for (const [, cuerpoFila] of hoja.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {

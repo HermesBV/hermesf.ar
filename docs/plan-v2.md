@@ -129,7 +129,7 @@ No hay nada que adivinar ni que robar por phishing: la llave solo responde a `he
   solo su hash. Vencen a los 14 días sin uso y a los 30 días en total. Se renuevan al entrar. Desde el panel se cierran
   las otras sesiones.
 - **La reautenticación.** Lo delicado pide haber usado la llave en los últimos 10 minutos: invitar a un administrador,
-  quitar a alguien, borrar una llave, cambiar el respaldo y generar códigos nuevos.
+  quitar a alguien, agregar o borrar una llave, cambiar el respaldo y generar códigos nuevos.
 - **Las protecciones de siempre.** Comprobación de origen en todo lo que escribe (`security.checkOrigin` de Astro) más un
   token por formulario; CSP estricta sin scripts en línea; HSTS; `frame-ancestors 'none'`; archivos subidos revisados por
   su contenido (PDF, PPTX, PNG, JPG, WebP, AVIF; nunca SVG ni HTML).

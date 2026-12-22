@@ -31,13 +31,29 @@ export const validarClave = (clave: unknown, usuario: string): Resultado<string>
 	return { ok: true, valor: clave };
 };
 
-export const hashClave = (clave: string): Promise<string> => hash(clave, ARGON);
-
-export const claveCorrecta = async (hashGuardado: string | null, clave: string): Promise<boolean> => {
-	// Sin contraseña guardada igual se calcula un hash, para que la respuesta tarde lo mismo.
-	if (!hashGuardado) { await hash(clave, ARGON); return false; }
-	try { return await verify(hashGuardado, clave); } catch { return false; }
+/**
+ * A lo sumo dos cálculos de argon2 a la vez (19 MiB cada uno). Usan los mismos hilos que leen archivos: sin este tope, una
+ * ráfaga de contraseñas frenaría la entrega de los PDF y las imágenes.
+ */
+let ocupados = 0;
+const cola: Array<() => void> = [];
+const conTurno = async <T>(tarea: () => Promise<T>): Promise<T> => {
+	if (ocupados >= 2) await new Promise<void>((listo) => cola.push(listo));
+	ocupados++;
+	try { return await tarea(); } finally {
+		ocupados--;
+		cola.shift()?.();
+	}
 };
+
+export const hashClave = (clave: string): Promise<string> => conTurno(() => hash(clave, ARGON));
+
+export const claveCorrecta = async (hashGuardado: string | null, clave: string): Promise<boolean> =>
+	conTurno(async () => {
+		// Sin contraseña guardada igual se calcula un hash, para que la respuesta tarde lo mismo.
+		if (!hashGuardado) { await hash(clave, ARGON); return false; }
+		try { return await verify(hashGuardado, clave); } catch { return false; }
+	});
 
 // --- TOTP -------------------------------------------------------------------------------------------------------
 

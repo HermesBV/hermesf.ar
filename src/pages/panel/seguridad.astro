@@ -37,15 +37,21 @@ if (Astro.request.method === 'POST') {
 	} else if (accion === 'borrar') {
 		if (metodosRestantes(u.id, id) < 1) error = 'Es tu única forma de entrar: agregá otra llave o el respaldo antes de borrarla.';
 		else if (borrarLlave(u.id, id)) {
-			registrar({ evento: 'llave-borrada', resultado: 'ok', origen, usuarioId: u.id });
-			aviso = 'Borraste la llave. Ese dispositivo ya no puede entrar.';
+			// Si la llave se perdió o la robaron, las sesiones que abrió también se cierran.
+			const cerradas = cerrarOtrasSesiones(u.id, s.hash);
+			registrar({ evento: 'llave-borrada', resultado: 'ok', origen, usuarioId: u.id, detalle: `${cerradas} sesiones cerradas` });
+			aviso = `Borraste la llave. Ese dispositivo ya no puede entrar${cerradas ? ` y se cerraron ${cerradas} ${cerradas === 1 ? 'sesión' : 'sesiones'} en otros dispositivos` : ''}.`;
 		} else error = 'Esa llave ya no estaba.';
 	} else if (accion === 'respaldo') {
 		const r = await empezarRespaldo(u, f.get('clave'));
 		if (r.ok) altaRespaldo = r.valor; else error = r.error;
 	} else if (accion === 'respaldo-confirmar') {
 		const r = await terminarRespaldo(u, f.get('paso'), f.get('codigo'), origen);
-		if (r.ok) { codigosNuevos = r.valor; aviso = 'Listo: ya podés entrar con tu contraseña y el código de la app.'; }
+		if (r.ok) {
+			codigosNuevos = r.valor;
+			const cerradas = cerrarOtrasSesiones(u.id, s.hash);
+			aviso = `Listo: ya podés entrar con tu contraseña y el código de la app.${cerradas ? ` Se cerraron ${cerradas} ${cerradas === 1 ? 'sesión' : 'sesiones'} en otros dispositivos.` : ''}`;
+		}
 		else { error = r.error; altaRespaldo = r.reintento ?? null; }
 	} else if (accion === 'codigos') {
 		codigosNuevos = generarCodigos(u.id);

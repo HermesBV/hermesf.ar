@@ -15,6 +15,11 @@ const pedir = async (url: string, cuerpo: unknown): Promise<Record<string, any>>
 		credentials: 'same-origin',
 	});
 	const datos = await r.json().catch(() => ({}));
+	// Lo delicado pide confirmar la identidad: el servidor dice adónde ir.
+	if (r.status === 403 && typeof datos.reautenticar === 'string' && datos.reautenticar.startsWith('/panel/')) {
+		location.assign(datos.reautenticar);
+		throw new Error(datos.error);
+	}
 	if (!r.ok) throw new Error(datos.error || 'Algo salió mal. Probá de nuevo.');
 	return datos;
 };

@@ -17,6 +17,11 @@ import { join, resolve } from 'node:path';
 export const carpetaDatos = resolve(process.env.HERMESFAR_DATOS || 'datos');
 export const carpetaMedia = join(carpetaDatos, 'media');
 
+export const enProduccion = process.env.NODE_ENV === 'production';
+
+// En producción, sin el origen el sitio arrancaría creyéndose localhost (y las llaves y los links fallarían): mejor no arrancar.
+if (enProduccion && !process.env.HERMESFAR_ORIGEN) throw new Error('Falta HERMESFAR_ORIGEN en el entorno (ver deploy/env.ejemplo)');
+
 export const origenes = (process.env.HERMESFAR_ORIGEN || 'http://localhost:4321')
 	.split(',')
 	.map((o) => o.trim().replace(/\/$/, ''))
@@ -25,7 +30,6 @@ export const origenes = (process.env.HERMESFAR_ORIGEN || 'http://localhost:4321'
 export const origenCanonico = origenes[0];
 export const rpId = process.env.HERMESFAR_RP_ID || new URL(origenCanonico).hostname;
 export const rpNombre = 'hermesf.ar';
-export const enProduccion = process.env.NODE_ENV === 'production';
 
 /** Prepara las carpetas de datos (la base, media/ y sus variantes). */
 export const prepararCarpetas = (): void => {

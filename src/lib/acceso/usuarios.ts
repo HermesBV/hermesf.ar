@@ -71,6 +71,8 @@ export const desactivarUsuario = (id: number, quien: UsuarioActivo): Resultado<U
 	db().transaction(() => {
 		db().prepare('UPDATE usuarios SET activo = 0, desactivado_en = ? WHERE id = ?').run(ahora(), id);
 		cerrarTodasLasSesiones(id);
+		// Las invitaciones que generó y nadie usó dejan de servir: quien perdió el acceso no lo reparte.
+		db().prepare('UPDATE invitaciones SET anulada_en = ? WHERE creada_por = ? AND usada_en IS NULL AND anulada_en IS NULL').run(ahora(), id);
 	})();
 	return { ok: true, valor: { id: u.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol } };
 };

@@ -1,21 +1,27 @@
 /**
  * Lo que pasa en cada pedido, en orden:
- * 1. Las direcciones del sitio viejo redirigen a las nuevas (301).
- * 2. Se lee la sesión.
- * 3. Todo lo que escribe (POST y demás) tiene que venir del propio sitio (cabecera Origin).
- * 4. El panel y la API privada piden haber entrado.
- * 5. Las páginas públicas se sirven de la caché en memoria (con ETag), si nadie entró.
- * 6. Toda respuesta lleva las cabeceras de seguridad.
+ * 1. Lo que escribe (POST y demás) tiene un tope de tamaño por ruta, mirado antes de leer el cuerpo.
+ * 2. Las direcciones del sitio viejo redirigen a las nuevas (301).
+ * 3. Se lee la sesión.
+ * 4. Todo lo que escribe tiene que venir del propio sitio (cabecera Origin).
+ * 5. El panel y la API privada piden haber entrado.
+ * 6. Las páginas públicas se sirven de la caché en memoria (con ETag), si nadie entró.
+ * 7. Toda respuesta lleva las cabeceras de seguridad.
  */
 
 import { defineMiddleware } from 'astro:middleware';
-import { guardarCache, leerCache } from './lib/cache.ts';
+import { claveDeCache, guardarCache, leerCache } from './lib/cache.ts';
 import { enProduccion, origenes } from './lib/config.ts';
 import { db } from './lib/db.ts';
+import { podarRegistroSiToca } from './lib/acceso/registro.ts';
 import { COOKIE_SESION, leerSesion } from './lib/acceso/sesiones.ts';
 
 const PUBLICAS = /^\/(?:$|cv$|escritos$|presentaciones$|vbiblioteca(?:\/\d+)?$)/;
 const PRIVADAS = /^\/(?:panel(?:\/|$)|api\/privada\/)/;
+/** Las rutas que reciben archivos (escritos, imágenes, foto, Excel): hasta 45 MB. El resto: 256 KB (un texto largo). */
+const SUBIDAS = /^\/panel\/(?:escritos(?:\/\d+)?|archivos|contenido|biblioteca\/importar)$/;
+const TOPE_SUBIDAS = 45 * 1024 * 1024;
+const TOPE_COMUN = 256 * 1024;
 
 // Lo que la CSP permite: solo recursos propios, sin scripts ni estilos en línea.
 const CSP = [
@@ -43,11 +49,17 @@ const cabecerasSeguridad = (h: Headers): void => {
 	}
 };
 
-/** La IP del visitante: detrás de Caddy, la que él informa; si no, la de la conexión. */
+const texto = (estado: number, cuerpo: string): Response =>
+	new Response(cuerpo, { status: estado, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+
+/**
+ * La IP del visitante. Detrás de Caddy, la última entrada de X-Forwarded-For (la que agrega Caddy, que además descarta
+ * la que traiga el visitante); si no, la de la conexión. Nunca la primera: esa la puede inventar cualquiera.
+ */
 const ipDe = (request: Request, clientAddress: () => string): string => {
 	if (process.env.HERMESFAR_DETRAS_DE_PROXY === '1') {
-		const reenviada = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-		if (reenviada) return reenviada;
+		const reenviada = request.headers.get('x-forwarded-for')?.split(',').map((x) => x.trim()).filter(Boolean).at(-1);
+		if (reenviada) return reenviada.slice(0, 64);
 	}
 	try { return clientAddress(); } catch { return 'desconocida'; }
 };
@@ -58,38 +70,48 @@ const mismoOrigen = (request: Request, url: URL): boolean => {
 	return request.headers.get('sec-fetch-site') === 'same-origin';
 };
 
+const decodificar = (ruta: string): string => {
+	try { return decodeURIComponent(ruta); } catch { return ruta; }
+};
+
 export const onRequest = defineMiddleware(async (ctx, next) => {
 	const { request, url, locals, cookies } = ctx;
 	const metodo = request.method;
+	const escribe = !['GET', 'HEAD', 'OPTIONS'].includes(metodo);
 
-	// 1. Redirecciones del sitio viejo.
-	if (metodo === 'GET' || metodo === 'HEAD') {
-		const ruta = decodeURIComponent(url.pathname);
-		const destino = (db().prepare('SELECT hacia FROM redirecciones WHERE desde = ?').get(ruta) as { hacia: string } | undefined)?.hacia;
+	// 1. El tope de tamaño, antes de leer el cuerpo (el adaptador además corta en 45 MB).
+	if (escribe) {
+		const largo = request.headers.get('content-length');
+		if (largo === null) return texto(411, 'Falta el largo del pedido.');
+		if (Number(largo) > (SUBIDAS.test(url.pathname) ? TOPE_SUBIDAS : TOPE_COMUN)) return texto(413, 'El pedido es demasiado grande.');
+	}
+
+	// 2. Redirecciones del sitio viejo.
+	if (!escribe) {
+		const destino = (db().prepare('SELECT hacia FROM redirecciones WHERE desde = ?').get(decodificar(url.pathname)) as { hacia: string } | undefined)?.hacia;
 		if (destino) return new Response(null, { status: 301, headers: { Location: destino } });
 	}
 
-	// 2. La sesión.
+	// 3. La sesión.
 	const activa = leerSesion(cookies.get(COOKIE_SESION)?.value);
 	locals.usuario = activa?.usuario ?? null;
 	locals.sesion = activa?.sesion ?? null;
 	locals.ip = ipDe(request, () => ctx.clientAddress);
 	locals.agente = request.headers.get('user-agent')?.slice(0, 300) || '';
+	podarRegistroSiToca();
 
-	// 3. Lo que escribe viene del propio sitio.
-	if (!['GET', 'HEAD', 'OPTIONS'].includes(metodo) && !mismoOrigen(request, url)) {
-		return new Response('Pedido rechazado: no viene de este sitio.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-	}
+	// 4. Lo que escribe viene del propio sitio.
+	if (escribe && !mismoOrigen(request, url)) return texto(403, 'Pedido rechazado: no viene de este sitio.');
 
-	// 4. Lo privado pide haber entrado.
+	// 5. Lo privado pide haber entrado.
 	if (PRIVADAS.test(url.pathname) && !locals.usuario) {
 		if (url.pathname.startsWith('/api/')) return Response.json({ error: 'Tenés que entrar de nuevo.' }, { status: 401 });
 		return ctx.redirect(`/ingresar?volver=${encodeURIComponent(url.pathname + url.search)}`, 303);
 	}
 
-	// 5. Las páginas públicas, de la caché.
+	// 6. Las páginas públicas, de la caché. La clave solo lleva los parámetros que la página usa.
 	const cacheable = (metodo === 'GET' || metodo === 'HEAD') && !locals.usuario && PUBLICAS.test(url.pathname);
-	const clave = url.pathname + url.search;
+	const clave = claveDeCache(url);
 	if (cacheable) {
 		const guardada = leerCache(clave);
 		if (guardada) {
@@ -114,7 +136,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 	}
 
 	// Las respuestas de quien entró (o de lo privado) no se guardan en ninguna caché.
-	const sinCache = !!locals.usuario || PRIVADAS.test(url.pathname) || url.pathname.startsWith('/api/') || /^\/(ingresar|invitacion|salir)/.test(url.pathname);
+	const sinCache = !!locals.usuario || PRIVADAS.test(url.pathname) || url.pathname.startsWith('/api/') || /^\/(ingresar|invitacion|salir|salud)/.test(url.pathname);
 	const ajustar = (h: Headers): void => {
 		if (sinCache) h.set('Cache-Control', 'no-store');
 		cabecerasSeguridad(h);

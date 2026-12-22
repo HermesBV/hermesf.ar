@@ -25,12 +25,19 @@ export HERMESFAR_DATOS="$DATOS"
 
 decir() { printf '\n== %s\n' "$*"; }
 
+# La prueba de humo. Primero, que la que responde sea la versión esperada (si no, un servidor viejo que no soltó el
+# puerto daría por buena una versión que ni arrancó); después, las páginas principales.
 humo() {
-	local ruta codigo
+	local esperado="$1" ruta codigo salud=""
 	for _ in $(seq 1 30); do
-		if curl -fsS -o /dev/null "http://127.0.0.1:${PUERTO}/cv" 2>/dev/null; then break; fi
+		salud=$(curl -fsS "http://127.0.0.1:${PUERTO}/salud" 2>/dev/null || true)
+		case "$salud" in *"\"commit\":\"${esperado}\""*) break ;; esac
 		sleep 1
 	done
+	case "$salud" in
+		*"\"ok\":true"*"\"commit\":\"${esperado}\""*) echo "  ✓ /salud: corre ${esperado:0:10} y la base responde" ;;
+		*) echo "  ✗ /salud no muestra la versión ${esperado:0:10} (respondió: ${salud:-nada})"; return 1 ;;
+	esac
 	for ruta in / /cv /escritos /vbiblioteca /ingresar; do
 		codigo=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PUERTO}${ruta}" || echo 000)
 		if [ "$codigo" != 200 ]; then echo "  ✗ ${ruta} respondió ${codigo}"; return 1; fi
@@ -39,7 +46,9 @@ humo() {
 }
 
 mkdir -p "$RAIZ/versiones"
-ANTERIOR="$(readlink -f "$RAIZ/actual" 2>/dev/null || true)"
+# Ojo: readlink -f devuelve una ruta aunque el enlace no exista; por eso primero se mira que exista.
+ANTERIOR=""
+if [ -L "$RAIZ/actual" ] && [ -d "$RAIZ/actual" ]; then ANTERIOR="$(readlink -f "$RAIZ/actual")"; fi
 
 decir "1. Respaldo previo"
 if [ -n "$ANTERIOR" ] && [ -f "$DATOS/hermesfar.db" ]; then
@@ -70,7 +79,7 @@ ln -sfn "$NUEVA" "$RAIZ/actual.nuevo" && mv -T "$RAIZ/actual.nuevo" "$RAIZ/actua
 $REINICIAR
 
 decir "4. Prueba de humo"
-if humo; then
+if humo "$COMMIT"; then
 	decir "Listo: ${COMMIT:0:10} en el aire."
 	# Se conservan las últimas versiones (la actual y la previa nunca se borran).
 	ls -1d "$RAIZ"/versiones/*/ | sed 's:/$::' | head -n "-${CONSERVAR}" | while read -r vieja; do
@@ -83,7 +92,7 @@ decir "La prueba de humo falló: vuelvo a la versión anterior"
 if [ -n "$ANTERIOR" ]; then
 	ln -sfn "$ANTERIOR" "$RAIZ/actual.nuevo" && mv -T "$RAIZ/actual.nuevo" "$RAIZ/actual"
 	$REINICIAR
-	humo || echo "  ✗ La versión anterior tampoco responde: mirá journalctl -u hermesfar -n 100"
+	humo "$(cat "$ANTERIOR/COMMIT" 2>/dev/null)" || echo "  ✗ La versión anterior tampoco responde: mirá journalctl -u hermesfar -n 100"
 	echo "  Si la versión nueva aplicó una migración de la base, restaurá el respaldo de recién (receta §7)."
 fi
 exit 1

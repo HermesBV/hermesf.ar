@@ -48,7 +48,7 @@ beforeAll(async () => {
 	editor = sesionDe(l.id);
 
 	servidor = spawn(process.execPath, ['dist/server/entry.mjs'], {
-		env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '4399' },
+		env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '4399', HERMESFAR_DETRAS_DE_PROXY: '1' },
 		stdio: 'ignore',
 	});
 	for (let i = 0; i < 50; i++) {
@@ -121,6 +121,7 @@ describe('el admin y las protecciones de los formularios', () => {
 	it('la API de llaves pide el token en la cabecera', async () => {
 		const r = await pedir('/api/privada/llaves', { method: 'POST', body: '{}', headers: { Origin: BASE, 'Content-Type': 'application/json' }, como: admin });
 		expect(r.status).toBe(403);
+		db().prepare('UPDATE sesiones SET reautenticada_en = ?').run(new Date().toISOString());
 		const bien = await pedir('/api/privada/llaves', { method: 'POST', body: '{}', headers: { Origin: BASE, 'Content-Type': 'application/json', 'X-Token': admin.token }, como: admin });
 		expect(bien.status).toBe(200);
 		expect((await bien.json()).opciones.authenticatorSelection.userVerification).toBe('required');
@@ -182,7 +183,8 @@ describe('la biblioteca del panel, por rol', () => {
 		await (await pedir('/vbiblioteca')).text(); // queda en la caché
 		const r = await pedir('/panel/biblioteca', { ...formulario({ _token: editor.token, accion: 'crear', titulo: 'Los condenados de la tierra', autor: 'Fanon, F.', anio: '1961', pais: 'Francia' }), como: editor });
 		expect(r.status).toBe(303);
-		expect(r.headers.get('location')).toMatch(/^\/panel\/biblioteca\?aviso=/);
+		expect(r.headers.get('location')).toBe('/panel/biblioteca');
+		expect(r.headers.get('set-cookie')).toMatch(/^__Host-hf_aviso=Agregado.*HttpOnly; SameSite=Strict; Secure$/);
 		const html = await (await pedir('/vbiblioteca')).text();
 		expect(html).toContain('Los condenados de la tierra');
 	});
@@ -259,6 +261,47 @@ describe('la edición del contenido, solo para el admin', () => {
 		const pdfComoFoto = new Blob(['%PDF-1.4\n'], { type: 'image/jpeg' });
 		expect(await (await pedir('/panel/contenido', { ...multipart({ _token: admin.token, accion: 'foto', foto: pdfComoFoto }, 'foto.jpg'), como: admin })).text()).toMatch(/una imagen/);
 		expect((db().prepare('SELECT COUNT(*) AS n FROM archivos').get() as { n: number }).n).toBe(antes);
+	});
+});
+
+describe('lo que encontró la revisión de seguridad', () => {
+	it('agregar una llave pide haber confirmado la identidad hace poco', async () => {
+		db().prepare("UPDATE sesiones SET reautenticada_en = '2000-01-01T00:00:00.000Z'").run();
+		const r = await pedir('/api/privada/llaves', { method: 'POST', body: '{}', headers: { Origin: BASE, 'Content-Type': 'application/json', 'X-Token': admin.token }, como: admin });
+		expect(r.status).toBe(403);
+		expect((await r.json()).reautenticar).toMatch(/^\/panel\/reautenticar/);
+	});
+
+	it('un cuerpo grande se rechaza antes de leerlo', async () => {
+		const grande = 'x'.repeat(300 * 1024);
+		const r = await pedir('/api/acceso/ingreso', { method: 'POST', body: grande, headers: { Origin: BASE, 'Content-Type': 'application/json' } });
+		expect(r.status).toBe(413);
+	});
+
+	it('un % suelto en la ruta no da 500', async () => {
+		for (const ruta of ['/%25', '/%E0%A4%A', '/pages/%ZZ.html']) expect((await pedir(ruta)).status, ruta).toBeLessThan(500);
+	});
+
+	it('la IP del registro es la que agrega Caddy (la última de X-Forwarded-For), no la que inventa el visitante', async () => {
+		await pedir('/ingresar', { ...formulario({ accion: 'clave', usuario: 'nadie-xff', clave: 'una clave cualquiera' }), headers: { ...formulario({}).headers, 'X-Forwarded-For': '6.6.6.6, 203.0.113.50' } });
+		const fila = db().prepare("SELECT ip FROM accesos WHERE nombre_intentado = 'nadie-xff' ORDER BY id DESC").get() as { ip: string };
+		expect(fila.ip).toBe('203.0.113.50');
+	});
+
+	it('parámetros inventados no crean entradas nuevas en la caché', async () => {
+		await pedir('/vbiblioteca?x=1');
+		expect((await pedir('/vbiblioteca?x=2')).headers.get('x-cache')).toBe('HIT');
+		expect((await pedir('/vbiblioteca?q=rayuela&x=3')).headers.get('x-cache')).toBe('MISS');
+	});
+
+	it('un ?aviso= en el link no se muestra como aviso del panel', async () => {
+		expect(await (await pedir('/panel?aviso=Tu%20cuenta%20fue%20comprometida', { como: admin })).text()).not.toContain('comprometida');
+	});
+
+	it('/salud dice la versión y si la base responde, sin datos privados', async () => {
+		const r = await pedir('/salud');
+		expect(r.status).toBe(200);
+		expect(await r.json()).toEqual({ ok: true, commit: 'local' });
 	});
 });
 

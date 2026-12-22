@@ -8,7 +8,7 @@ import { db } from '../db.ts';
 import { tomarDesafio, guardarDesafio } from './desafios.ts';
 import { anotarQuienLaUso, consumirInvitacion, invitacionVigente } from './invitaciones.ts';
 import { guardarLlave, llavesDe, nombreSugerido, opcionesIngreso, opcionesRegistro, verificarIngreso, verificarRegistro } from './llaves.ts';
-import { mensajeFrenado, registrar, segundosFrenado } from './registro.ts';
+import { mensajeFrenado, ocuparIntento, registrar, segundosFrenado } from './registro.ts';
 import { claveCorrecta, cifrarSecreto, datosParaApp, generarCodigos, guardarRespaldo, hashClave, nuevoSecretoTotp, pasoDelCodigo, usarCodigo, validarClave, verificarTotp } from './respaldo.ts';
 import { crearUsuario, nuevoIdWebauthn, usuarioPorId, usuarioPorNombre, validarNombre } from './usuarios.ts';
 import type { Origen, Resultado, UsuarioActivo } from './tipos.ts';
@@ -40,8 +40,12 @@ export const ingresarConClave = async (nombreUsuario: unknown, clave: unknown, o
 	const usuario = typeof nombreUsuario === 'string' ? nombreUsuario.trim().toLowerCase().slice(0, 60) : '';
 	const f = frenado(origen, usuario);
 	if (f) { registrar({ evento: 'ingreso-clave', resultado: 'frenado', origen, nombreIntentado: usuario }); return f; }
+	// El lugar se ocupa antes de esperar a argon2: una ráfaga de pedidos no pasa entera el límite.
+	const liberar = ocuparIntento(origen, usuario);
+	if (!liberar) return { ok: false, error: 'Esperá a que termine el intento anterior.' };
 	const u = usuario ? usuarioPorNombre(usuario) : null;
-	const bien = await claveCorrecta(u?.activo ? u.hash_clave : null, typeof clave === 'string' ? clave : '');
+	let bien = false;
+	try { bien = await claveCorrecta(u?.activo ? u.hash_clave : null, typeof clave === 'string' ? clave : ''); } finally { liberar(); }
 	if (!u || !u.activo || !bien || !u.totp_cifrado) {
 		registrar({ evento: 'ingreso-clave', resultado: 'fallo', origen, nombreIntentado: usuario, usuarioId: u?.id ?? null });
 		return { ok: false, error: 'El usuario o la contraseña no coinciden.' };
@@ -181,8 +185,11 @@ export const reautenticarConLlave = async (u: UsuarioActivo, respuesta: Authenti
 export const reautenticarConClave = async (u: UsuarioActivo, clave: unknown, codigo: unknown, origen: Origen): Promise<Resultado<UsuarioActivo>> => {
 	const f = frenado(origen, u.usuario);
 	if (f) return f;
+	const liberar = ocuparIntento(origen, u.usuario);
+	if (!liberar) return { ok: false, error: 'Esperá a que termine el intento anterior.' };
 	const fila = usuarioPorId(u.id)!;
-	const claveBien = await claveCorrecta(fila.hash_clave, typeof clave === 'string' ? clave : '');
+	let claveBien = false;
+	try { claveBien = await claveCorrecta(fila.hash_clave, typeof clave === 'string' ? clave : ''); } finally { liberar(); }
 	const texto = typeof codigo === 'string' ? codigo.trim() : '';
 	const codigoBien = claveBien && (/[a-z]/i.test(texto) ? usarCodigo(u.id, texto) : verificarTotp(u.id, u.usuario, fila.totp_cifrado, fila.totp_ultimo_paso, texto));
 	registrar({ evento: 'reautenticacion', resultado: codigoBien ? 'ok' : 'fallo', origen, usuarioId: u.id, nombreIntentado: u.usuario, detalle: 'con contraseña y código' });

@@ -179,8 +179,13 @@ describe('el respaldo: contraseña, código y recuperación', () => {
 		const r = await ingresarConClave('martin-gomez', 'una frase larga de prueba', otraIp);
 		expect(r.ok).toBe(false);
 		expect(!r.ok && r.error).toMatch(/demasiados intentos/);
-		// El freno es por IP y por usuario: desde otra IP, el mismo usuario también está frenado.
-		expect((await ingresarConClave('martin-gomez', 'una frase larga de prueba', desde)).ok).toBe(false);
+		// Por usuario el umbral es el doble: desde otra IP todavía entra (nadie le bloquea el respaldo con 5 intentos)…
+		expect((await ingresarConClave('martin-gomez', 'una frase larga de prueba', desde)).ok).toBe(true);
+		// …pero con 10 fallos en total queda frenado desde cualquier IP.
+		const terceras = ['192.0.2.1', '192.0.2.2', '192.0.2.3', '192.0.2.4', '192.0.2.5'];
+		for (const ip of terceras) expect((await ingresarConClave('martin-gomez', 'mal otra vez clave', { ip, agente: 'x' })).ok).toBe(false);
+		const r2 = await ingresarConClave('martin-gomez', 'una frase larga de prueba', { ip: '192.0.2.99', agente: 'x' });
+		expect(!r2.ok && r2.error).toMatch(/demasiados intentos/);
 	});
 
 	it('valida la contraseña', () => {
@@ -188,6 +193,44 @@ describe('el respaldo: contraseña, código y recuperación', () => {
 		expect(validarClave('aaaaaaaaaaaaaaa', 'x').ok).toBe(false);
 		expect(validarClave('soy lucia-martinez y listo', 'lucia-martinez').ok).toBe(false);
 		expect(validarClave('caballo correcto pila grapa', 'lucia').ok).toBe(true);
+	});
+});
+
+describe('lo que encontró la revisión de seguridad', () => {
+	it('una ráfaga de contraseñas simultáneas no pasa entera el límite', async () => {
+		const { token } = crearInvitacion('editor', '', 3600, null);
+		const r = await empezarInvitacionConClave(token, 'Martín Gómez', 'una frase larga de prueba', desde);
+		if (!r.ok) throw new Error();
+		await terminarInvitacionConClave(r.valor.paso, codigoDe(r.valor.secretoLegible, 'x'), desde);
+		const rafaga = await Promise.all(Array.from({ length: 8 }, (_, i) => ingresarConClave('martin-gomez', `mal ${i} clave larga`, otraIp)));
+		const procesados = rafaga.filter((x) => !x.ok && !/Esperá/.test(x.error)).length;
+		expect(procesados).toBeLessThanOrEqual(2);
+	});
+
+	it('los datos de un alta a medio hacer se guardan cifrados', async () => {
+		const { token } = crearInvitacion('editor', '', 3600, null);
+		const r = await empezarInvitacionConClave(token, 'Ana', 'una frase larga de prueba', desde);
+		if (!r.ok) throw new Error();
+		const crudo = (db().prepare("SELECT datos FROM desafios WHERE tipo = 'alta-clave'").get() as { datos: string }).datos;
+		expect(crudo).not.toContain(r.valor.secretoLegible.replace(/\s/g, ''));
+		expect(crudo).not.toContain(token);
+		expect(crudo).not.toContain('argon2');
+	});
+
+	it('al quitarle el acceso a un admin, sus invitaciones sin usar dejan de servir', async () => {
+		const admin = await cuentaConLlave('admin', 'Hermes');
+		const otro = await cuentaConLlave('admin', 'Otra Admin');
+		const { token } = crearInvitacion('editor', 'de la otra admin', 3600, otro.usuario.id);
+		expect(invitacionVigente(token)).not.toBeNull();
+		expect(desactivarUsuario(otro.usuario.id, admin.usuario).ok).toBe(true);
+		expect(invitacionVigente(token)).toBeNull();
+	});
+
+	it('abrir un link de invitación viejo no cuenta como intento fallido', async () => {
+		// La página registra 'info'; acá se comprueba que el freno por IP solo cuenta los fallos.
+		for (let i = 0; i < 6; i++) db().prepare("INSERT INTO accesos (evento, resultado, ip) VALUES ('invitacion-invalida', 'info', ?)").run(desde.ip);
+		const { token } = crearInvitacion('editor', '', 3600, null);
+		expect((await empezarInvitacionConLlave(token, 'Alguien', desde)).ok).toBe(true);
 	});
 });
 

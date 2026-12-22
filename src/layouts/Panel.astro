@@ -1,7 +1,7 @@
 ---
 import Base from './Base.astro';
 import Icono, { type NombreIcono } from '../components/Icono.astro';
-import { puede, PERMISOS } from '../lib/acceso/web.ts';
+import { puede, tomarAviso, PERMISOS } from '../lib/acceso/web.ts';
 import { iniciales } from '../lib/texto.ts';
 
 export type SeccionPanel = 'resumen' | 'biblioteca' | 'prestamos' | 'contenido' | 'escritos' | 'personas' | 'seguridad' | '';
@@ -9,7 +9,7 @@ interface Props { titulo: string; seccion: SeccionPanel }
 const { titulo, seccion } = Astro.props;
 const u = Astro.locals.usuario!;
 const s = Astro.locals.sesion!;
-const aviso = Astro.url.searchParams.get('aviso');
+const aviso = tomarAviso(Astro.cookies);
 
 // Cada sección con el permiso que pide (sin permiso, para todos los que entraron).
 const TODAS: Array<[SeccionPanel, string, string, NombreIcono, keyof typeof PERMISOS | null]> = [
