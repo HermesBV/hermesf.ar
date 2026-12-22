@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hermesf.ar v2 · maqueta, vuelta 1</title>
+<style>
+  :root {
+    --fondo: #12141f; --superficie: #1b1e31; --borde: #2c3150; --texto: #e7d8c1; --tenue: #a49b8d;
+    --acento: #74c1a7; --alarma: #f8794f;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --fondo: #f6f1e8; --superficie: #fffdf9; --borde: #dcd2c1; --texto: #1b1e31; --tenue: #5d5a63; --acento: #2f7d64; --alarma: #b7471f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 14px/1.45 var(--sans); }
+  .hoja__cabeza { padding: 24px 32px 8px; border-bottom: 1px solid var(--borde); }
+  .hoja__cabeza h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+  .hoja__cabeza p { margin: 0 0 16px; color: var(--tenue); font-family: var(--mono); font-size: 12px; }
+  .contacto { padding: 20px 32px; border-bottom: 1px solid var(--borde); }
+  .contacto__cabeza { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; margin-bottom: 12px; }
+  .contacto__cabeza h2 { margin: 0; font: 600 13px var(--mono); color: var(--acento); }
+  .contacto__cabeza p { margin: 0; color: var(--tenue); }
+  .contacto__cabeza .contacto__errores { color: var(--alarma); }
+  .contacto__fila { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; }
+  .contacto__captura { margin: 0; flex: 0 0 auto; width: calc(var(--px) * 0.28px); min-width: 110px; }
+  .contacto__captura img { display: block; width: 100%; height: auto; border: 1px solid var(--borde); background: var(--superficie); }
+  .contacto__captura figcaption { margin-top: 4px; font: 11px var(--mono); color: var(--tenue); }
+</style>
+</head>
+<body>
+  <header class="hoja__cabeza">
+    <h1>hermesf.ar v2 · maqueta, vuelta 1</h1>
+    <p>25 escena(s) · 45 captura(s)</p>
+  </header>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>01-a-editorial-inicio</h2>
+      <p>Dirección A, editorial académica: el inicio entero</p>
+      <p class="contacto__errores">1 error(es) de consola: 01-a-editorial-inicio-1280.png: Failed to load resource: the server responded with a status of 404 (File not found)</p>
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="01-a-editorial-inicio-1280.png"><img src="01-a-editorial-inicio-1280.png" alt="01-a-editorial-inicio a 1280 px" loading="lazy"></a>
+        <figcaption>01-a-editorial-inicio-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="01-a-editorial-inicio-390.png"><img src="01-a-editorial-inicio-390.png" alt="01-a-editorial-inicio a 390 px" loading="lazy"></a>
+        <figcaption>01-a-editorial-inicio-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>02-a-editorial-biblioteca</h2>
+      <p>Dirección A: vBiblioteca en estante, lomos por década</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="02-a-editorial-biblioteca-1280.png"><img src="02-a-editorial-biblioteca-1280.png" alt="02-a-editorial-biblioteca a 1280 px" loading="lazy"></a>
+        <figcaption>02-a-editorial-biblioteca-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="02-a-editorial-biblioteca-390.png"><img src="02-a-editorial-biblioteca-390.png" alt="02-a-editorial-biblioteca a 390 px" loading="lazy"></a>
+        <figcaption>02-a-editorial-biblioteca-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>03-b-bento-inicio</h2>
+      <p>Dirección B, grilla bento: el inicio entero</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="03-b-bento-inicio-1280.png"><img src="03-b-bento-inicio-1280.png" alt="03-b-bento-inicio a 1280 px" loading="lazy"></a>
+        <figcaption>03-b-bento-inicio-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="03-b-bento-inicio-390.png"><img src="03-b-bento-inicio-390.png" alt="03-b-bento-inicio a 390 px" loading="lazy"></a>
+        <figcaption>03-b-bento-inicio-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>04-b-bento-biblioteca</h2>
+      <p>Dirección B: vBiblioteca</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="04-b-bento-biblioteca-1280.png"><img src="04-b-bento-biblioteca-1280.png" alt="04-b-bento-biblioteca a 1280 px" loading="lazy"></a>
+        <figcaption>04-b-bento-biblioteca-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="04-b-bento-biblioteca-390.png"><img src="04-b-bento-biblioteca-390.png" alt="04-b-bento-biblioteca a 390 px" loading="lazy"></a>
+        <figcaption>04-b-bento-biblioteca-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>05-c-oscuro-inicio</h2>
+      <p>Dirección C, oscuro con acento: el inicio entero</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="05-c-oscuro-inicio-1280.png"><img src="05-c-oscuro-inicio-1280.png" alt="05-c-oscuro-inicio a 1280 px" loading="lazy"></a>
+        <figcaption>05-c-oscuro-inicio-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="05-c-oscuro-inicio-390.png"><img src="05-c-oscuro-inicio-390.png" alt="05-c-oscuro-inicio a 390 px" loading="lazy"></a>
+        <figcaption>05-c-oscuro-inicio-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>06-c-oscuro-biblioteca</h2>
+      <p>Dirección C: vBiblioteca</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="06-c-oscuro-biblioteca-1280.png"><img src="06-c-oscuro-biblioteca-1280.png" alt="06-c-oscuro-biblioteca a 1280 px" loading="lazy"></a>
+        <figcaption>06-c-oscuro-biblioteca-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="06-c-oscuro-biblioteca-390.png"><img src="06-c-oscuro-biblioteca-390.png" alt="06-c-oscuro-biblioteca a 390 px" loading="lazy"></a>
+        <figcaption>06-c-oscuro-biblioteca-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>07-recomendada-inicio</h2>
+      <p>La recomendada: A con el inicio en bento</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="07-recomendada-inicio-1280.png"><img src="07-recomendada-inicio-1280.png" alt="07-recomendada-inicio a 1280 px" loading="lazy"></a>
+        <figcaption>07-recomendada-inicio-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="07-recomendada-inicio-390.png"><img src="07-recomendada-inicio-390.png" alt="07-recomendada-inicio a 390 px" loading="lazy"></a>
+        <figcaption>07-recomendada-inicio-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>08-recomendada-inicio-oscuro</h2>
+      <p>La recomendada en su tema oscuro</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="08-recomendada-inicio-oscuro-1280.png"><img src="08-recomendada-inicio-oscuro-1280.png" alt="08-recomendada-inicio-oscuro a 1280 px" loading="lazy"></a>
+        <figcaption>08-recomendada-inicio-oscuro-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="08-recomendada-inicio-oscuro-390.png"><img src="08-recomendada-inicio-oscuro-390.png" alt="08-recomendada-inicio-oscuro a 390 px" loading="lazy"></a>
+        <figcaption>08-recomendada-inicio-oscuro-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>09-buscar-ctrl-k</h2>
+      <p>Búsqueda con Ctrl+K sobre escritos, presentaciones y libros</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="09-buscar-ctrl-k-1280.png"><img src="09-buscar-ctrl-k-1280.png" alt="09-buscar-ctrl-k a 1280 px" loading="lazy"></a>
+        <figcaption>09-buscar-ctrl-k-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="09-buscar-ctrl-k-390.png"><img src="09-buscar-ctrl-k-390.png" alt="09-buscar-ctrl-k a 390 px" loading="lazy"></a>
+        <figcaption>09-buscar-ctrl-k-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>10-biblioteca-por-pais</h2>
+      <p>Lomos coloreados por país, con su leyenda</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="10-biblioteca-por-pais-1280.png"><img src="10-biblioteca-por-pais-1280.png" alt="10-biblioteca-por-pais a 1280 px" loading="lazy"></a>
+        <figcaption>10-biblioteca-por-pais-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="10-biblioteca-por-pais-390.png"><img src="10-biblioteca-por-pais-390.png" alt="10-biblioteca-por-pais a 390 px" loading="lazy"></a>
+        <figcaption>10-biblioteca-por-pais-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>11-biblioteca-lista</h2>
+      <p>La vista en lista, con una búsqueda</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="11-biblioteca-lista-1280.png"><img src="11-biblioteca-lista-1280.png" alt="11-biblioteca-lista a 1280 px" loading="lazy"></a>
+        <figcaption>11-biblioteca-lista-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="11-biblioteca-lista-390.png"><img src="11-biblioteca-lista-390.png" alt="11-biblioteca-lista a 390 px" loading="lazy"></a>
+        <figcaption>11-biblioteca-lista-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>12-biblioteca-ficha</h2>
+      <p>La ficha de un libro (se abre con una transición desde el lomo)</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="12-biblioteca-ficha-1280.png"><img src="12-biblioteca-ficha-1280.png" alt="12-biblioteca-ficha a 1280 px" loading="lazy"></a>
+        <figcaption>12-biblioteca-ficha-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="12-biblioteca-ficha-390.png"><img src="12-biblioteca-ficha-390.png" alt="12-biblioteca-ficha a 390 px" loading="lazy"></a>
+        <figcaption>12-biblioteca-ficha-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>13-biblioteca-oscuro</h2>
+      <p>vBiblioteca en el tema oscuro de A</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="13-biblioteca-oscuro-1280.png"><img src="13-biblioteca-oscuro-1280.png" alt="13-biblioteca-oscuro a 1280 px" loading="lazy"></a>
+        <figcaption>13-biblioteca-oscuro-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="13-biblioteca-oscuro-390.png"><img src="13-biblioteca-oscuro-390.png" alt="13-biblioteca-oscuro a 390 px" loading="lazy"></a>
+        <figcaption>13-biblioteca-oscuro-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>14-ingresar</h2>
+      <p>Acceso: la llave de acceso primero</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="14-ingresar-1280.png"><img src="14-ingresar-1280.png" alt="14-ingresar a 1280 px" loading="lazy"></a>
+        <figcaption>14-ingresar-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="14-ingresar-390.png"><img src="14-ingresar-390.png" alt="14-ingresar a 390 px" loading="lazy"></a>
+        <figcaption>14-ingresar-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>15-ingresar-clave</h2>
+      <p>Acceso de respaldo: contraseña y código</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:390">
+        <a href="15-ingresar-clave-390.png"><img src="15-ingresar-clave-390.png" alt="15-ingresar-clave a 390 px" loading="lazy"></a>
+        <figcaption>15-ingresar-clave-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>16-invitacion</h2>
+      <p>Quien abre el link de invitación crea su cuenta</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="16-invitacion-1280.png"><img src="16-invitacion-1280.png" alt="16-invitacion a 1280 px" loading="lazy"></a>
+        <figcaption>16-invitacion-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="16-invitacion-390.png"><img src="16-invitacion-390.png" alt="16-invitacion a 390 px" loading="lazy"></a>
+        <figcaption>16-invitacion-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>17-invitacion-vencida</h2>
+      <p>Un link vencido o usado</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:390">
+        <a href="17-invitacion-vencida-390.png"><img src="17-invitacion-vencida-390.png" alt="17-invitacion-vencida a 390 px" loading="lazy"></a>
+        <figcaption>17-invitacion-vencida-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>18-panel-resumen</h2>
+      <p>El panel: cargar un libro, préstamos y movimientos</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="18-panel-resumen-1280.png"><img src="18-panel-resumen-1280.png" alt="18-panel-resumen a 1280 px" loading="lazy"></a>
+        <figcaption>18-panel-resumen-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="18-panel-resumen-390.png"><img src="18-panel-resumen-390.png" alt="18-panel-resumen a 390 px" loading="lazy"></a>
+        <figcaption>18-panel-resumen-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>19-panel-contenido</h2>
+      <p>Editar los textos del sitio en Markdown con vista previa</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="19-panel-contenido-1280.png"><img src="19-panel-contenido-1280.png" alt="19-panel-contenido a 1280 px" loading="lazy"></a>
+        <figcaption>19-panel-contenido-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="19-panel-contenido-390.png"><img src="19-panel-contenido-390.png" alt="19-panel-contenido a 390 px" loading="lazy"></a>
+        <figcaption>19-panel-contenido-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>20-panel-escritos</h2>
+      <p>Subir PDF y presentaciones</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="20-panel-escritos-1280.png"><img src="20-panel-escritos-1280.png" alt="20-panel-escritos a 1280 px" loading="lazy"></a>
+        <figcaption>20-panel-escritos-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="20-panel-escritos-390.png"><img src="20-panel-escritos-390.png" alt="20-panel-escritos a 390 px" loading="lazy"></a>
+        <figcaption>20-panel-escritos-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>21-panel-personas</h2>
+      <p>Invitar con un link de un solo uso; quién tiene acceso</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="21-panel-personas-1280.png"><img src="21-panel-personas-1280.png" alt="21-panel-personas a 1280 px" loading="lazy"></a>
+        <figcaption>21-panel-personas-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="21-panel-personas-390.png"><img src="21-panel-personas-390.png" alt="21-panel-personas a 390 px" loading="lazy"></a>
+        <figcaption>21-panel-personas-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>22-panel-seguridad</h2>
+      <p>Llaves de acceso, respaldo y registro de accesos</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="22-panel-seguridad-1280.png"><img src="22-panel-seguridad-1280.png" alt="22-panel-seguridad a 1280 px" loading="lazy"></a>
+        <figcaption>22-panel-seguridad-1280.png</figcaption>
+      </figure>
+      <figure class="contacto__captura" style="--px:390">
+        <a href="22-panel-seguridad-390.png"><img src="22-panel-seguridad-390.png" alt="22-panel-seguridad a 390 px" loading="lazy"></a>
+        <figcaption>22-panel-seguridad-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>23-gris</h2>
+      <p>La prueba en gris: el prestado se distingue por la cinta, no por el color</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1280">
+        <a href="23-gris-1280.png"><img src="23-gris-1280.png" alt="23-gris a 1280 px" loading="lazy"></a>
+        <figcaption>23-gris-1280.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>24-imagen-compartir</h2>
+      <p>La imagen para compartir (Open Graph) que se genera sola</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:1200">
+        <a href="24-imagen-compartir-1200.png"><img src="24-imagen-compartir-1200.png" alt="24-imagen-compartir a 1200 px" loading="lazy"></a>
+        <figcaption>24-imagen-compartir-1200.png</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="contacto">
+    <header class="contacto__cabeza">
+      <h2>25-menu-telefono</h2>
+      <p>El menú en el teléfono</p>
+      
+    </header>
+    <div class="contacto__fila">
+      <figure class="contacto__captura" style="--px:390">
+        <a href="25-menu-telefono-390.png"><img src="25-menu-telefono-390.png" alt="25-menu-telefono a 390 px" loading="lazy"></a>
+        <figcaption>25-menu-telefono-390.png</figcaption>
+      </figure>
+    </div>
+  </section>
+</body>
+</html>

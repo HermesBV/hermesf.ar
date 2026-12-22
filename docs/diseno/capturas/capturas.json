@@ -1,0 +1,458 @@
+{
+  "generado": "2026-12-22T15:29:49.773Z",
+  "base": "http://127.0.0.1:8737/index.html",
+  "capturas": [
+    {
+      "archivo": "01-a-editorial-inicio-1280.png",
+      "escena": "01-a-editorial-inicio",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&limpio=1",
+      "descripcion": "Dirección A, editorial académica: el inicio entero",
+      "errores": [
+        "Failed to load resource: the server responded with a status of 404 (File not found)"
+      ]
+    },
+    {
+      "archivo": "01-a-editorial-inicio-390.png",
+      "escena": "01-a-editorial-inicio",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&limpio=1",
+      "descripcion": "Dirección A, editorial académica: el inicio entero",
+      "errores": []
+    },
+    {
+      "archivo": "02-a-editorial-biblioteca-1280.png",
+      "escena": "02-a-editorial-biblioteca",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&vista=biblioteca&limpio=1",
+      "descripcion": "Dirección A: vBiblioteca en estante, lomos por década",
+      "errores": []
+    },
+    {
+      "archivo": "02-a-editorial-biblioteca-390.png",
+      "escena": "02-a-editorial-biblioteca",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&vista=biblioteca&limpio=1",
+      "descripcion": "Dirección A: vBiblioteca en estante, lomos por década",
+      "errores": []
+    },
+    {
+      "archivo": "03-b-bento-inicio-1280.png",
+      "escena": "03-b-bento-inicio",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=b&limpio=1",
+      "descripcion": "Dirección B, grilla bento: el inicio entero",
+      "errores": []
+    },
+    {
+      "archivo": "03-b-bento-inicio-390.png",
+      "escena": "03-b-bento-inicio",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=b&limpio=1",
+      "descripcion": "Dirección B, grilla bento: el inicio entero",
+      "errores": []
+    },
+    {
+      "archivo": "04-b-bento-biblioteca-1280.png",
+      "escena": "04-b-bento-biblioteca",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=b&vista=biblioteca&limpio=1",
+      "descripcion": "Dirección B: vBiblioteca",
+      "errores": []
+    },
+    {
+      "archivo": "04-b-bento-biblioteca-390.png",
+      "escena": "04-b-bento-biblioteca",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=b&vista=biblioteca&limpio=1",
+      "descripcion": "Dirección B: vBiblioteca",
+      "errores": []
+    },
+    {
+      "archivo": "05-c-oscuro-inicio-1280.png",
+      "escena": "05-c-oscuro-inicio",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=c&limpio=1",
+      "descripcion": "Dirección C, oscuro con acento: el inicio entero",
+      "errores": []
+    },
+    {
+      "archivo": "05-c-oscuro-inicio-390.png",
+      "escena": "05-c-oscuro-inicio",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=c&limpio=1",
+      "descripcion": "Dirección C, oscuro con acento: el inicio entero",
+      "errores": []
+    },
+    {
+      "archivo": "06-c-oscuro-biblioteca-1280.png",
+      "escena": "06-c-oscuro-biblioteca",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=c&vista=biblioteca&limpio=1",
+      "descripcion": "Dirección C: vBiblioteca",
+      "errores": []
+    },
+    {
+      "archivo": "06-c-oscuro-biblioteca-390.png",
+      "escena": "06-c-oscuro-biblioteca",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=c&vista=biblioteca&limpio=1",
+      "descripcion": "Dirección C: vBiblioteca",
+      "errores": []
+    },
+    {
+      "archivo": "07-recomendada-inicio-1280.png",
+      "escena": "07-recomendada-inicio",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&inicio=bento&limpio=1",
+      "descripcion": "La recomendada: A con el inicio en bento",
+      "errores": []
+    },
+    {
+      "archivo": "07-recomendada-inicio-390.png",
+      "escena": "07-recomendada-inicio",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&inicio=bento&limpio=1",
+      "descripcion": "La recomendada: A con el inicio en bento",
+      "errores": []
+    },
+    {
+      "archivo": "08-recomendada-inicio-oscuro-1280.png",
+      "escena": "08-recomendada-inicio-oscuro",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&inicio=bento&tema=oscuro&limpio=1",
+      "descripcion": "La recomendada en su tema oscuro",
+      "errores": []
+    },
+    {
+      "archivo": "08-recomendada-inicio-oscuro-390.png",
+      "escena": "08-recomendada-inicio-oscuro",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&inicio=bento&tema=oscuro&limpio=1",
+      "descripcion": "La recomendada en su tema oscuro",
+      "errores": []
+    },
+    {
+      "archivo": "09-buscar-ctrl-k-1280.png",
+      "escena": "09-buscar-ctrl-k",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&inicio=bento&buscar=1&bq=estructura&limpio=1",
+      "descripcion": "Búsqueda con Ctrl+K sobre escritos, presentaciones y libros",
+      "errores": []
+    },
+    {
+      "archivo": "09-buscar-ctrl-k-390.png",
+      "escena": "09-buscar-ctrl-k",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#dir=a&inicio=bento&buscar=1&bq=estructura&limpio=1",
+      "descripcion": "Búsqueda con Ctrl+K sobre escritos, presentaciones y libros",
+      "errores": []
+    },
+    {
+      "archivo": "10-biblioteca-por-pais-1280.png",
+      "escena": "10-biblioteca-por-pais",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&color=pais&limpio=1",
+      "descripcion": "Lomos coloreados por país, con su leyenda",
+      "errores": []
+    },
+    {
+      "archivo": "10-biblioteca-por-pais-390.png",
+      "escena": "10-biblioteca-por-pais",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&color=pais&limpio=1",
+      "descripcion": "Lomos coloreados por país, con su leyenda",
+      "errores": []
+    },
+    {
+      "archivo": "11-biblioteca-lista-1280.png",
+      "escena": "11-biblioteca-lista",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&modo=lista&q=marx&limpio=1",
+      "descripcion": "La vista en lista, con una búsqueda",
+      "errores": []
+    },
+    {
+      "archivo": "11-biblioteca-lista-390.png",
+      "escena": "11-biblioteca-lista",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&modo=lista&q=marx&limpio=1",
+      "descripcion": "La vista en lista, con una búsqueda",
+      "errores": []
+    },
+    {
+      "archivo": "12-biblioteca-ficha-1280.png",
+      "escena": "12-biblioteca-ficha",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&libro=4&limpio=1",
+      "descripcion": "La ficha de un libro (se abre con una transición desde el lomo)",
+      "errores": []
+    },
+    {
+      "archivo": "12-biblioteca-ficha-390.png",
+      "escena": "12-biblioteca-ficha",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&libro=4&limpio=1",
+      "descripcion": "La ficha de un libro (se abre con una transición desde el lomo)",
+      "errores": []
+    },
+    {
+      "archivo": "13-biblioteca-oscuro-1280.png",
+      "escena": "13-biblioteca-oscuro",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&tema=oscuro&limpio=1",
+      "descripcion": "vBiblioteca en el tema oscuro de A",
+      "errores": []
+    },
+    {
+      "archivo": "13-biblioteca-oscuro-390.png",
+      "escena": "13-biblioteca-oscuro",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&tema=oscuro&limpio=1",
+      "descripcion": "vBiblioteca en el tema oscuro de A",
+      "errores": []
+    },
+    {
+      "archivo": "14-ingresar-1280.png",
+      "escena": "14-ingresar",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=ingresar&limpio=1",
+      "descripcion": "Acceso: la llave de acceso primero",
+      "errores": []
+    },
+    {
+      "archivo": "14-ingresar-390.png",
+      "escena": "14-ingresar",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=ingresar&limpio=1",
+      "descripcion": "Acceso: la llave de acceso primero",
+      "errores": []
+    },
+    {
+      "archivo": "15-ingresar-clave-390.png",
+      "escena": "15-ingresar-clave",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=ingresar&paso=clave&limpio=1",
+      "descripcion": "Acceso de respaldo: contraseña y código",
+      "errores": []
+    },
+    {
+      "archivo": "16-invitacion-1280.png",
+      "escena": "16-invitacion",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=invitacion&limpio=1",
+      "descripcion": "Quien abre el link de invitación crea su cuenta",
+      "errores": []
+    },
+    {
+      "archivo": "16-invitacion-390.png",
+      "escena": "16-invitacion",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=invitacion&limpio=1",
+      "descripcion": "Quien abre el link de invitación crea su cuenta",
+      "errores": []
+    },
+    {
+      "archivo": "17-invitacion-vencida-390.png",
+      "escena": "17-invitacion-vencida",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=invitacion&estado=vencida&limpio=1",
+      "descripcion": "Un link vencido o usado",
+      "errores": []
+    },
+    {
+      "archivo": "18-panel-resumen-1280.png",
+      "escena": "18-panel-resumen",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&aviso=guardado&limpio=1",
+      "descripcion": "El panel: cargar un libro, préstamos y movimientos",
+      "errores": []
+    },
+    {
+      "archivo": "18-panel-resumen-390.png",
+      "escena": "18-panel-resumen",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&aviso=guardado&limpio=1",
+      "descripcion": "El panel: cargar un libro, préstamos y movimientos",
+      "errores": []
+    },
+    {
+      "archivo": "19-panel-contenido-1280.png",
+      "escena": "19-panel-contenido",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&panel=contenido&limpio=1",
+      "descripcion": "Editar los textos del sitio en Markdown con vista previa",
+      "errores": []
+    },
+    {
+      "archivo": "19-panel-contenido-390.png",
+      "escena": "19-panel-contenido",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&panel=contenido&limpio=1",
+      "descripcion": "Editar los textos del sitio en Markdown con vista previa",
+      "errores": []
+    },
+    {
+      "archivo": "20-panel-escritos-1280.png",
+      "escena": "20-panel-escritos",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&panel=escritos&limpio=1",
+      "descripcion": "Subir PDF y presentaciones",
+      "errores": []
+    },
+    {
+      "archivo": "20-panel-escritos-390.png",
+      "escena": "20-panel-escritos",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&panel=escritos&limpio=1",
+      "descripcion": "Subir PDF y presentaciones",
+      "errores": []
+    },
+    {
+      "archivo": "21-panel-personas-1280.png",
+      "escena": "21-panel-personas",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&panel=personas&aviso=link&limpio=1",
+      "descripcion": "Invitar con un link de un solo uso; quién tiene acceso",
+      "errores": []
+    },
+    {
+      "archivo": "21-panel-personas-390.png",
+      "escena": "21-panel-personas",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&panel=personas&aviso=link&limpio=1",
+      "descripcion": "Invitar con un link de un solo uso; quién tiene acceso",
+      "errores": []
+    },
+    {
+      "archivo": "22-panel-seguridad-1280.png",
+      "escena": "22-panel-seguridad",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&panel=seguridad&limpio=1",
+      "descripcion": "Llaves de acceso, respaldo y registro de accesos",
+      "errores": []
+    },
+    {
+      "archivo": "22-panel-seguridad-390.png",
+      "escena": "22-panel-seguridad",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#vista=panel&panel=seguridad&limpio=1",
+      "descripcion": "Llaves de acceso, respaldo y registro de accesos",
+      "errores": []
+    },
+    {
+      "archivo": "23-gris-1280.png",
+      "escena": "23-gris",
+      "ancho": "escritorio",
+      "px": 1280,
+      "alto": 800,
+      "url": "http://127.0.0.1:8737/index.html#vista=biblioteca&limpio=1",
+      "descripcion": "La prueba en gris: el prestado se distingue por la cinta, no por el color",
+      "errores": []
+    },
+    {
+      "archivo": "24-imagen-compartir-1200.png",
+      "escena": "24-imagen-compartir",
+      "ancho": "og",
+      "px": 1200,
+      "alto": 630,
+      "url": "http://127.0.0.1:8737/index.html#vista=og&limpio=1",
+      "descripcion": "La imagen para compartir (Open Graph) que se genera sola",
+      "errores": []
+    },
+    {
+      "archivo": "25-menu-telefono-390.png",
+      "escena": "25-menu-telefono",
+      "ancho": "telefono",
+      "px": 390,
+      "alto": 844,
+      "url": "http://127.0.0.1:8737/index.html#menu=1&limpio=1",
+      "descripcion": "El menú en el teléfono",
+      "errores": []
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+	"base": "http://127.0.0.1:8737/index.html",
+	"salida": "../capturas",
+	"esperar": 700,
+	"anchos": {
+		"escritorio": [1280, 800],
+		"telefono": [390, 844],
+		"og": [1200, 630]
+	},
+	"escenas": [
+		{ "nombre": "01-a-editorial-inicio", "hash": "dir=a&limpio=1", "anchos": ["escritorio", "telefono"], "pagina_entera": true, "descripcion": "Dirección A, editorial académica: el inicio entero" },
+		{ "nombre": "02-a-editorial-biblioteca", "hash": "dir=a&vista=biblioteca&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Dirección A: vBiblioteca en estante, lomos por década" },
+		{ "nombre": "03-b-bento-inicio", "hash": "dir=b&limpio=1", "anchos": ["escritorio", "telefono"], "pagina_entera": true, "descripcion": "Dirección B, grilla bento: el inicio entero" },
+		{ "nombre": "04-b-bento-biblioteca", "hash": "dir=b&vista=biblioteca&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Dirección B: vBiblioteca" },
+		{ "nombre": "05-c-oscuro-inicio", "hash": "dir=c&limpio=1", "anchos": ["escritorio", "telefono"], "pagina_entera": true, "descripcion": "Dirección C, oscuro con acento: el inicio entero" },
+		{ "nombre": "06-c-oscuro-biblioteca", "hash": "dir=c&vista=biblioteca&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Dirección C: vBiblioteca" },
+		{ "nombre": "07-recomendada-inicio", "hash": "dir=a&inicio=bento&limpio=1", "anchos": ["escritorio", "telefono"], "pagina_entera": true, "descripcion": "La recomendada: A con el inicio en bento" },
+		{ "nombre": "08-recomendada-inicio-oscuro", "hash": "dir=a&inicio=bento&tema=oscuro&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "La recomendada en su tema oscuro" },
+		{ "nombre": "09-buscar-ctrl-k", "hash": "dir=a&inicio=bento&buscar=1&bq=estructura&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Búsqueda con Ctrl+K sobre escritos, presentaciones y libros" },
+		{ "nombre": "10-biblioteca-por-pais", "hash": "vista=biblioteca&color=pais&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Lomos coloreados por país, con su leyenda" },
+		{ "nombre": "11-biblioteca-lista", "hash": "vista=biblioteca&modo=lista&q=marx&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "La vista en lista, con una búsqueda" },
+		{ "nombre": "12-biblioteca-ficha", "hash": "vista=biblioteca&libro=4&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "La ficha de un libro (se abre con una transición desde el lomo)" },
+		{ "nombre": "13-biblioteca-oscuro", "hash": "vista=biblioteca&tema=oscuro&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "vBiblioteca en el tema oscuro de A" },
+		{ "nombre": "14-ingresar", "hash": "vista=ingresar&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Acceso: la llave de acceso primero" },
+		{ "nombre": "15-ingresar-clave", "hash": "vista=ingresar&paso=clave&limpio=1", "anchos": ["telefono"], "descripcion": "Acceso de respaldo: contraseña y código" },
+		{ "nombre": "16-invitacion", "hash": "vista=invitacion&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Quien abre el link de invitación crea su cuenta" },
+		{ "nombre": "17-invitacion-vencida", "hash": "vista=invitacion&estado=vencida&limpio=1", "anchos": ["telefono"], "descripcion": "Un link vencido o usado" },
+		{ "nombre": "18-panel-resumen", "hash": "vista=panel&aviso=guardado&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "El panel: cargar un libro, préstamos y movimientos" },
+		{ "nombre": "19-panel-contenido", "hash": "vista=panel&panel=contenido&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Editar los textos del sitio en Markdown con vista previa" },
+		{ "nombre": "20-panel-escritos", "hash": "vista=panel&panel=escritos&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Subir PDF y presentaciones" },
+		{ "nombre": "21-panel-personas", "hash": "vista=panel&panel=personas&aviso=link&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Invitar con un link de un solo uso; quién tiene acceso" },
+		{ "nombre": "22-panel-seguridad", "hash": "vista=panel&panel=seguridad&limpio=1", "anchos": ["escritorio", "telefono"], "descripcion": "Llaves de acceso, respaldo y registro de accesos" },
+		{ "nombre": "23-gris", "hash": "vista=biblioteca&limpio=1", "anchos": ["escritorio"], "vision": "achromatopsia", "descripcion": "La prueba en gris: el prestado se distingue por la cinta, no por el color" },
+		{ "nombre": "24-imagen-compartir", "hash": "vista=og&limpio=1", "anchos": ["og"], "descripcion": "La imagen para compartir (Open Graph) que se genera sola" },
+		{ "nombre": "25-menu-telefono", "hash": "menu=1&limpio=1", "anchos": ["telefono"], "descripcion": "El menú en el teléfono" }
+	]
+}

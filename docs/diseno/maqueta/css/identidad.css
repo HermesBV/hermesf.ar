@@ -1,0 +1,237 @@
+/* ==========================================================================
+   Identidad de hermesf.ar v2: todos los tokens y los dos temas.
+   Ningún otro archivo define un color, una fuente ni un tamaño de texto.
+   Punto de partida: el verde #1b4332 y la serifa del sitio actual, llevados a
+   «papel y tinta» (claro) y «biblioteca de noche» (oscuro).
+   ========================================================================== */
+
+@font-face {
+	font-family: "Fraunces";
+	src: url("../fuentes/fraunces.woff2") format("woff2");
+	font-weight: 300 800;
+	font-style: normal;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Fraunces";
+	src: url("../fuentes/fraunces-italica.woff2") format("woff2");
+	font-weight: 300 800;
+	font-style: italic;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Source Sans 3";
+	src: url("../fuentes/source-sans-3.woff2") format("woff2");
+	font-weight: 300 700;
+	font-style: normal;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Source Sans 3";
+	src: url("../fuentes/source-sans-3-italica.woff2") format("woff2");
+	font-weight: 400;
+	font-style: italic;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	src: url("../fuentes/jetbrains-mono.woff2") format("woff2");
+	font-weight: 400 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root {
+	/* Tipografía */
+	--fuente-titulo: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+	--fuente-texto: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+	--fuente-dato: "Source Sans 3", system-ui, sans-serif;
+	--fuente-mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, monospace;
+	--fuente-detalle: var(--fuente-texto);
+	--peso-titulo: 400;
+	--estilo-enfasis: italic;
+
+	--texto-xs: 0.78rem;
+	--texto-s: 0.88rem;
+	--texto-m: 1rem;
+	--texto-l: 1.18rem;
+	--texto-xl: clamp(1.45rem, 1.1rem + 1.2vw, 1.9rem);
+	--texto-2xl: clamp(2rem, 1.4rem + 2.4vw, 3.1rem);
+	--texto-3xl: clamp(2.9rem, 1.6rem + 6vw, 6.6rem);
+
+	/* Espacio y forma */
+	--esp-1: 0.25rem;
+	--esp-2: 0.5rem;
+	--esp-3: 0.75rem;
+	--esp-4: 1rem;
+	--esp-5: 1.5rem;
+	--esp-6: 2rem;
+	--esp-7: 3rem;
+	--esp-8: 4.5rem;
+	--radio-s: 6px;
+	--radio-m: 10px;
+	--radio-l: 18px;
+	--ancho-max: 1160px;
+	--radio-tarjeta: var(--radio-l);
+
+	/* Movimiento */
+	--curva: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--rapido: 140ms;
+	--medio: 260ms;
+
+	/* Tema claro: papel y tinta */
+	color-scheme: light;
+	--papel: #f5f0e6;
+	--papel-hundido: #ebe4d4;
+	--hoja: #fffdf8;
+	--tinta: #1c241f;
+	--tinta-2: #4a564f;
+	--tinta-3: #6e7a72;
+	--linea: #d8cfbc;
+	--linea-suave: #e6dfcf;
+	--marca: #1b4332;
+	--marca-2: #2d6a4f;
+	--marca-vivo: #40916c;
+	--marca-suave: #dcefe2;
+	--sobre-marca: #f5f0e6;
+	--acento: #a3541a;
+	--acento-suave: #f4e0c8;
+	--error: #9b2c2c;
+	--error-suave: #f6dcd8;
+	--exito: #2d6a4f;
+	--estante: #8a6a43;
+	--estante-sombra: rgba(60, 40, 20, 0.18);
+	--sombra: 0 1px 2px rgba(28, 36, 31, 0.06), 0 8px 24px rgba(28, 36, 31, 0.08);
+	--sombra-alta: 0 24px 60px rgba(28, 36, 31, 0.22);
+	--velo: rgba(28, 36, 31, 0.42);
+	--fondo-tarjeta: var(--hoja);
+	--borde-tarjeta: 1px solid var(--linea);
+	--sombra-tarjeta: none;
+	--sombra-tarjeta-alta: var(--sombra);
+	--resplandor: none;
+
+	/* Lomos: telas de encuadernación, legibles con texto crema en los dos temas */
+	--lomo-1: #1b4332;
+	--lomo-2: #6e2a2a;
+	--lomo-3: #24395a;
+	--lomo-4: #8f4c17;
+	--lomo-5: #46563a;
+	--lomo-6: #553657;
+	--lomo-7: #2f4b4b;
+	--lomo-8: #6f5638;
+	--lomo-9: #374f66;
+	--lomo-10: #5e2337;
+	--texto-lomo: #f3ecdc;
+
+	/* Lomos por década: de lo más viejo (tierra) a lo más nuevo (verde) */
+	--decada-0: #6b6458;
+	--decada-1: #6b4426;
+	--decada-2: #7f3b2c;
+	--decada-3: #7a2f45;
+	--decada-4: #553a6b;
+	--decada-5: #2f4a72;
+	--decada-6: #235a6b;
+	--decada-7: #1f5a46;
+	--decada-8: #2f6b2f;
+
+	/* Lomos por país: los cinco que más aparecen y el resto */
+	--pais-1: #2c5687;
+	--pais-2: #7a2e2e;
+	--pais-3: #1f5a46;
+	--pais-4: #4f4a7a;
+	--pais-5: #8f4c17;
+	--pais-6: #6f5638;
+	--cinta: #d9a24a;
+}
+
+:root[data-tema="oscuro"] {
+	color-scheme: dark;
+	--papel: #0f1a15;
+	--papel-hundido: #0a130f;
+	--hoja: #15231c;
+	--tinta: #ece6d8;
+	--tinta-2: #b9c1b8;
+	--tinta-3: #8e9a92;
+	--linea: #2b3b33;
+	--linea-suave: #1f2e27;
+	--marca: #9fd8b9;
+	--marca-2: #7cc39f;
+	--marca-vivo: #9fd8b9;
+	--marca-suave: #1d3a2d;
+	--sobre-marca: #0f1a15;
+	--acento: #e8a868;
+	--acento-suave: #3b2a1a;
+	--error: #f0a39a;
+	--error-suave: #3d1f1c;
+	--exito: #9fd8b9;
+	--estante: #5b4630;
+	--estante-sombra: rgba(0, 0, 0, 0.45);
+	--sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+	--sombra-alta: 0 24px 60px rgba(0, 0, 0, 0.6);
+	--velo: rgba(4, 10, 7, 0.66);
+}
+
+/* ==========================================================================
+   Dirección B: grilla «bento». Gris claro neutro, tarjetas blancas con sombra
+   suave, títulos en la sans, esquinas grandes.
+   ========================================================================== */
+:root[data-dir="b"] {
+	--fuente-titulo: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+	--peso-titulo: 700;
+	--estilo-enfasis: normal;
+	--papel: #f1f1ee;
+	--papel-hundido: #e8e8e4;
+	--hoja: #ffffff;
+	--tinta: #17181a;
+	--tinta-2: #51535a;
+	--tinta-3: #73757c;
+	--linea: #e1e1dc;
+	--linea-suave: #ebebe7;
+	--radio-tarjeta: 22px;
+	--borde-tarjeta: 1px solid rgba(20, 20, 20, 0.05);
+	--sombra-tarjeta: 0 1px 2px rgba(20, 20, 20, 0.04), 0 8px 24px rgba(20, 20, 20, 0.06);
+	--sombra-tarjeta-alta: 0 2px 4px rgba(20, 20, 20, 0.05), 0 18px 40px rgba(20, 20, 20, 0.12);
+}
+
+/* ==========================================================================
+   Dirección C: oscuro con acento. Casi negro, un verde vivo, detalles en
+   monoespaciada y un brillo sutil. Solo tiene tema oscuro.
+   ========================================================================== */
+:root[data-dir="c"] {
+	color-scheme: dark;
+	--fuente-titulo: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+	--fuente-detalle: "JetBrains Mono", var(--fuente-mono);
+	--peso-titulo: 650;
+	--estilo-enfasis: normal;
+	--papel: #0a0c0b;
+	--papel-hundido: #070908;
+	--hoja: #111513;
+	--tinta: #e9ede9;
+	--tinta-2: #a9b3ad;
+	--tinta-3: #7f8a84;
+	--linea: #222a26;
+	--linea-suave: #181e1b;
+	--marca: #4ade80;
+	--marca-2: #22c55e;
+	--marca-vivo: #4ade80;
+	--marca-suave: #10251a;
+	--sobre-marca: #04140a;
+	--acento: #fbbf24;
+	--acento-suave: #2a2210;
+	--error: #f87171;
+	--error-suave: #2a1414;
+	--exito: #4ade80;
+	--estante: #2a332e;
+	--estante-sombra: rgba(0, 0, 0, 0.5);
+	--sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.4);
+	--sombra-alta: 0 24px 60px rgba(0, 0, 0, 0.7);
+	--velo: rgba(0, 0, 0, 0.7);
+	--radio-tarjeta: 14px;
+	--fondo-tarjeta: #0f1311;
+	--borde-tarjeta: 1px solid #1f2723;
+	--sombra-tarjeta: none;
+	--sombra-tarjeta-alta: 0 0 0 1px rgba(74, 222, 128, 0.35), 0 0 36px rgba(74, 222, 128, 0.12);
+	--resplandor: radial-gradient(900px 420px at 12% -8%, rgba(74, 222, 128, 0.13), transparent 70%), radial-gradient(700px 380px at 95% 10%, rgba(56, 189, 248, 0.06), transparent 70%);
+}
+

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>hermesf.ar v2</title>
+	<link rel="preload" href="fuentes/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="fuentes/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="stylesheet" href="css/identidad.css">
+	<link rel="stylesheet" href="css/sitio.css">
+</head>
+<body>
+	<div id="app"></div>
+	<details class="control-maqueta" id="control-maqueta" open>
+		<summary>Maqueta de hermesf.ar v2</summary>
+		<p>Elegí una dirección y recorré las pantallas. Los libros son los reales; lo privado y el dato de Series Macro son inventados.</p>
+		<div class="control-maqueta__fila" aria-label="Dirección visual">
+			<span>Dirección</span>
+			<button type="button" data-dir="a" data-inicio="bento">Recomendada</button>
+			<button type="button" data-dir="a" data-inicio="editorial">A · Editorial</button>
+			<button type="button" data-dir="b">B · Bento</button>
+			<button type="button" data-dir="c">C · Oscuro</button>
+		</div>
+		<div class="control-maqueta__fila" aria-label="Sitio público">
+			<span>Sitio</span>
+			<button type="button" data-ir="vista=inicio">Inicio</button>
+			<button type="button" data-ir="vista=biblioteca">Estante</button>
+			<button type="button" data-ir="vista=biblioteca&amp;color=pais">Por país</button>
+			<button type="button" data-ir="vista=biblioteca&amp;modo=lista">Lista</button>
+			<button type="button" data-ir="vista=biblioteca&amp;libro=4">Ficha</button>
+			<button type="button" data-ir="vista=inicio&amp;buscar=1">Ctrl+K</button>
+			<button type="button" data-ir="vista=og">Imagen para compartir</button>
+		</div>
+		<div class="control-maqueta__fila" aria-label="Acceso y panel">
+			<span>Privado</span>
+			<button type="button" data-ir="vista=ingresar">Ingresar</button>
+			<button type="button" data-ir="vista=invitacion">Invitación</button>
+			<button type="button" data-ir="vista=panel&amp;aviso=guardado">Panel</button>
+			<button type="button" data-ir="vista=panel&amp;panel=contenido">Contenido</button>
+			<button type="button" data-ir="vista=panel&amp;panel=escritos">Escritos</button>
+			<button type="button" data-ir="vista=panel&amp;panel=personas&amp;aviso=link">Personas</button>
+			<button type="button" data-ir="vista=panel&amp;panel=seguridad">Seguridad</button>
+			<button type="button" data-alternar-tema>Claro / oscuro</button>
+		</div>
+	</details>
+	<script src="js/datos.js"></script>
+	<script src="js/maqueta.js"></script>
+</body>
+</html>
