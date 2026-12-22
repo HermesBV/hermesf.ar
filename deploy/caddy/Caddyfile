@@ -5,13 +5,7 @@
 # Cambiá erph.ejemplo.duckdns.org por el dominio real de ERP-H. Para probar antes del cambio de dominio, dejá solo el
 # bloque de nuevo.hermesf.ar (receta §5).
 
-{
-	# Opcional: un correo para los avisos de vencimiento de certificados (email <dirección>).
-	servers {
-		# Caddy agrega la IP real del visitante a X-Forwarded-For y descarta la que diga traer el visitante.
-		trusted_proxies static private_ranges
-	}
-}
+# Opcional: un bloque global { email <dirección> } para recibir los avisos de vencimiento de certificados.
 
 (hermesfar) {
 	encode zstd gzip
@@ -24,6 +18,7 @@
 	request_body @resto {
 		max_size 1MB
 	}
+	# X-Forwarded-For lleva solo la IP real de la conexión: lo que diga traer el visitante se descarta.
 	reverse_proxy 127.0.0.1:4321 {
 		header_up X-Forwarded-For {remote_host}
 	}
