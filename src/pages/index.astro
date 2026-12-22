@@ -1,0 +1,108 @@
+---
+import Base from '../layouts/Base.astro';
+import Icono from '../components/Icono.astro';
+import Lomo from '../components/Lomo.astro';
+import ListaObras from '../components/ListaObras.astro';
+import { ajuste, contacto, foto, leyendo, libros, obras, pagina, paises, urlObra } from '../lib/contenido.ts';
+import { markdown } from '../lib/markdown.ts';
+import { srcset } from '../lib/media.ts';
+import { fechaObra } from '../lib/texto.ts';
+
+const inicio = pagina('inicio');
+const retrato = foto();
+const todos = libros();
+const escritos = obras(['escrito', 'informe']);
+const presentaciones = obras(['presentacion']);
+const ultimo = escritos[0];
+const leo = leyendo();
+const informes = escritos.filter((o) => o.tipo === 'informe');
+const c = contacto();
+const muestra = todos.filter((_, i) => i % 7 === 3).slice(0, 40);
+const nombre = (inicio?.titulo || 'Hermes Fernández').split(' ');
+---
+<Base titulo="Hermes Fernández" seccion="inicio">
+	<main class="envoltura">
+		<section class="bento" aria-label="Presentación">
+			<div class="celda celda--bio">
+				{retrato && (
+					<picture class="celda__retrato">
+						<source type="image/avif" srcset={srcset(retrato, 'avif')} sizes="92px">
+						<img src={`/media/${retrato.variantes.find((v) => v.formato === 'webp')?.archivo}`} srcset={srcset(retrato, 'webp')} sizes="92px" alt="Hermes Fernández" width="92" height="92" fetchpriority="high">
+					</picture>
+				)}
+				<div>
+					<p class="volanta">{ajuste('volanta')}</p>
+					<h1 class="celda__nombre">{nombre[0]} <em>{nombre.slice(1).join(' ')}</em></h1>
+				</div>
+				<div class="portada__bajada prosa" set:html={markdown(inicio?.cuerpo_md || '')} />
+				<div class="portada__contacto"><a class="boton" href="/cv">Ver el CV</a><a class="boton boton--secundario" href="/escritos">Escritos</a></div>
+			</div>
+
+			{ultimo && (
+				<a class="celda celda--esc" href={urlObra(ultimo) || '/escritos'}>
+					<p class="volanta">Último escrito · {fechaObra(ultimo.fecha)}</p>
+					<h2 class="celda__titulo celda__titulo--grande">{ultimo.titulo}</h2>
+					<div class="celda__pie">
+						<p class="celda__meta">{ultimo.numero ? `${ultimo.serie} N° ${ultimo.numero}` : ultimo.lugar}{ultimo.minutos_lectura && ` · ${ultimo.minutos_lectura} min de lectura`}</p>
+						<span class="celda__flecha"><Icono nombre="flecha" /></span>
+					</div>
+				</a>
+			)}
+
+			{leo ? (
+				<a class="celda celda--ley" href={`/vbiblioteca/${leo.id}`}>
+					<p class="volanta">Leyendo ahora</p>
+					<Lomo libro={leo} modo="decada" como="tapa" />
+					<p class="celda__meta celda__meta--abajo">{leo.titulo} · {leo.autor}</p>
+				</a>
+			) : presentaciones[0] && (
+				<a class="celda celda--ley" href={urlObra(presentaciones[0]) || '/presentaciones'}>
+					<p class="volanta">Última presentación · {fechaObra(presentaciones[0].fecha)}</p>
+					<h2 class="celda__titulo">{presentaciones[0].titulo}</h2>
+					<p class="celda__meta celda__meta--abajo">{presentaciones[0].lugar}</p>
+				</a>
+			)}
+
+			<a class="celda celda--dat" href="/escritos#informes">
+				<p class="volanta">Coyuntura macro · IIEP</p>
+				<p class="dato-grande cifra">{informes.length}<small> informes</small></p>
+				<p class="celda__meta">Mensuales, desde {informes.at(-1) ? fechaObra(informes.at(-1)!.fecha).toLowerCase() : ''}</p>
+			</a>
+
+			<a class="celda celda--bib" href="/vbiblioteca">
+				<div class="celda__pie celda__pie--arriba"><p class="volanta">vBiblioteca</p><span class="celda__flecha"><Icono nombre="flecha" /></span></div>
+				<h2 class="celda__titulo celda__titulo--grande">{todos.length} libros de {paises(todos).length} países</h2>
+				<div class="banda-biblioteca__lomos" aria-hidden="true">{muestra.map((l) => <Lomo libro={l} modo="decada" como="adorno" />)}</div>
+			</a>
+
+			<div class="celda celda--con">
+				<p class="volanta">Escribime</p>
+				<ul class="contacto-lista">
+					{c.correo && <li><a href={`mailto:${c.correo}`}>Correo</a></li>}
+					{c.linkedin && <li><a href={c.linkedin} rel="me noopener">LinkedIn</a></li>}
+					{c.github && <li><a href={c.github} rel="me noopener">GitHub</a></li>}
+				</ul>
+			</div>
+		</section>
+
+		<section class="bloque">
+			<div class="bloque__cabeza"><h2 class="titulo-seccion">Escritos recientes</h2><a class="enlace-flecha" href="/escritos">Todos los escritos</a></div>
+			<ListaObras lista={escritos.slice(1, 5)} />
+		</section>
+
+		{presentaciones.length > 0 && (
+			<section class="bloque">
+				<div class="bloque__cabeza"><h2 class="titulo-seccion">Presentaciones</h2><a class="enlace-flecha" href="/presentaciones">Todas</a></div>
+				<div class="tarjetas">
+					{presentaciones.slice(0, 2).map((p) => (
+						<a class="tarjeta" href={urlObra(p) || '/presentaciones'}>
+							<p class="volanta">{p.lugar} · {fechaObra(p.fecha)}</p>
+							<h3 class="tarjeta__titulo">{p.titulo}</h3>
+							{p.resumen_md && <p class="tarjeta__dato">{p.resumen_md.split('. ')[0]}.</p>}
+						</a>
+					))}
+				</div>
+			</section>
+		)}
+	</main>
+</Base>

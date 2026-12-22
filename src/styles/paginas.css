@@ -1,0 +1,85 @@
+/* ==========================================================================
+   Lo que el sitio suma a los componentes de la maqueta: el CV, las listas, la
+   ficha como página, el menú del teléfono, el acceso y el panel.
+   ========================================================================== */
+
+@view-transition { navigation: auto; }
+
+[hidden] { display: none !important; }
+
+.saltar {
+	position: absolute; left: var(--esp-4); top: -100px; z-index: 50;
+	background: var(--marca); color: var(--sobre-marca); padding: var(--esp-2) var(--esp-4); border-radius: var(--radio-s);
+}
+.saltar:focus { top: var(--esp-2); }
+
+.prosa > :first-child { margin-top: 0; }
+.prosa > :last-child { margin-bottom: 0; }
+.prosa p { margin: 0 0 var(--esp-3); }
+
+/* El menú del teléfono: un <details>, sin JavaScript */
+.menu-movil { display: none; position: relative; }
+.menu-movil summary { list-style: none; }
+.menu-movil summary::-webkit-details-marker { display: none; }
+.menu-movil nav {
+	position: absolute; right: 0; top: calc(100% + var(--esp-2)); z-index: 30;
+	display: grid; min-width: 220px; padding: var(--esp-2);
+	background: var(--hoja); border: 1px solid var(--linea); border-radius: var(--radio-m); box-shadow: var(--sombra-alta);
+}
+.menu-movil nav a { padding: var(--esp-3) var(--esp-4); text-decoration: none; font-family: var(--fuente-titulo); font-size: var(--texto-l); border-radius: var(--radio-s); }
+.menu-movil nav a[aria-current="page"] { background: var(--marca-suave); color: var(--marca); }
+
+/* Inicio */
+.celda__titulo--grande { font-size: var(--texto-xl); }
+.celda__meta--abajo { margin-top: auto; }
+.celda__pie--arriba { margin: 0; }
+.celda__retrato { display: block; }
+.celda__retrato img { width: 100%; height: 100%; object-fit: cover; }
+.escrito__acciones { display: inline-flex; gap: var(--esp-2); align-items: baseline; white-space: nowrap; }
+.bloque--primero { padding-top: var(--esp-4); }
+.tarjeta .volanta { margin: 0; }
+
+/* CV */
+.cv__contacto { display: flex; gap: var(--esp-4); flex-wrap: wrap; margin: var(--esp-2) 0 0; font-size: var(--texto-s); }
+.cv__cuerpo { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--esp-7); padding-top: var(--esp-5); align-items: start; }
+.cv__indice { position: sticky; top: calc(64px + var(--esp-5)); }
+.cv__indice ol { margin: 0; padding-left: 1.2em; display: grid; gap: var(--esp-2); font-size: var(--texto-s); }
+.cv__indice a { text-decoration: none; color: var(--tinta-2); }
+.cv__indice a:hover { color: var(--marca); }
+.cv__secciones { display: grid; gap: var(--esp-7); }
+.cv__seccion { scroll-margin-top: 80px; }
+.cv__entradas { list-style: none; margin: var(--esp-4) 0 0; padding: 0; border-top: 1px solid var(--linea); }
+.cv__entrada { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--esp-5); padding: var(--esp-4) 0; border-bottom: 1px solid var(--linea-suave); }
+.cv__periodo { color: var(--tinta-3); font-size: var(--texto-s); font-variant-numeric: tabular-nums; }
+.cv__titulo { font-family: var(--fuente-titulo); font-size: var(--texto-l); font-weight: 450; margin: 0; line-height: 1.3; }
+.cv__lugar { margin: 2px 0 0; color: var(--tinta-2); font-size: var(--texto-s); }
+.cv__detalle { margin: var(--esp-2) 0 0; color: var(--tinta-2); }
+.cv__entrada:not(:has(.cv__periodo)) { grid-template-columns: minmax(0, 1fr); }
+
+/* vBiblioteca */
+.con-js .buscador__enviar { display: none; }
+.caja--vacia { text-align: center; padding: var(--esp-7); }
+.libro-renglon a { text-decoration: none; }
+.tabla-libros .col-titulo a { text-decoration: none; }
+.tabla-libros .col-titulo a:hover { text-decoration: underline; }
+.leyenda-color i { background: var(--color-lomo); }
+.histograma i { background: var(--color-lomo); }
+
+/* La ficha como página */
+.ficha-pagina { padding-block: var(--esp-6) var(--esp-8); display: grid; gap: var(--esp-5); justify-items: start; }
+.ficha-pagina .ficha { max-height: none; overflow: visible; box-shadow: var(--sombra); border: 1px solid var(--linea); }
+.enlace-volver { display: inline-flex; align-items: center; gap: var(--esp-2); text-decoration: none; font-weight: 600; color: var(--tinta-2); font-size: var(--texto-s); }
+.enlace-volver svg { width: 18px; height: 18px; }
+.ficha__nota a { color: var(--marca); }
+
+@media (max-width: 900px) {
+	.cv__cuerpo { grid-template-columns: minmax(0, 1fr); gap: var(--esp-5); }
+	.cv__indice { position: static; }
+}
+
+@media (max-width: 640px) {
+	.menu-movil { display: block; }
+	.cv__entrada { grid-template-columns: minmax(0, 1fr); gap: var(--esp-1); }
+	.ficha-pagina .ficha { border-radius: var(--radio-l); }
+	.ficha-pagina .ficha__tapa { border-radius: var(--radio-l) var(--radio-l) 0 0; }
+}

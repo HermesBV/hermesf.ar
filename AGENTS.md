@@ -2,52 +2,34 @@
 
 ## Project Overview
 
-This is a Quarto personal website for Hermes Fernandez. Source content lives in
-Quarto Markdown files (`*.qmd`), shared styling is in `styles.css`, static assets
-are in `img/`, `pages/Escritos/`, `pages/Presentaciones/`, and library data is
-in `bds/`.
+The personal website of Hermes Fernández, version 2: an Astro site in server mode (Node adapter) backed by SQLite, with
+a private panel. The plan is `docs/plan-v2.md`; the design mockup is `docs/diseno/`. The previous Quarto site lives in
+`legado/` and is only the source for `scripts/importar-legado.ts`.
 
-The `_site/` directory is generated output. Prefer editing source files and
-running Quarto instead of editing `_site/` directly.
+All content (pages, CV, writings, library) lives in the database, not in the repo: edits from the panel show up on the
+next request because every write bumps `meta.version_contenido` and clears the in-memory page cache.
 
 ## Important Files
 
-- `_quarto.yml`: site configuration, navbar, footer, output directory, and
-  resource paths.
-- `index.qmd`: homepage.
-- `pages/cv.qmd`: CV page.
-- `pages/publicaciones.qmd`: publications page.
-- `pages/presentaciones.qmd`: presentation links.
-- `pages/vbiblioteca.qmd`: virtual library page with inline JavaScript that
-  fetches `../bds/Biblioteca.csv`.
-- `styles.css`: global visual styling for the Quarto site.
-- `bds/exportar_csv.py`: converts `bds/Biblioteca.xlsx` into
-  `bds/Biblioteca.csv`.
-- `bds/Actualizar BD.bat`: Windows helper that exports the CSV, commits/pushes
-  changes, and publishes with Quarto.
+- `src/lib/esquema.ts`: database migrations. Never edit a published migration; append a new one.
+- `src/lib/acceso/`: authentication. `flujos.ts` holds the end-to-end flows; pages and API routes only parse input and
+  call them.
+- `src/middleware.ts`: legacy redirects, session, origin check for writes, panel guard, page cache, security headers.
+- `src/styles/identidad.css`: the only place that defines colors, fonts and type sizes.
+- `tests/`: Vitest suites; `tests/llavero.ts` is a software WebAuthn authenticator for tests.
 
 ## Local Commands
 
-- Preview locally:
-  `quarto preview`
-- Render static output:
-  `quarto render`
-- Publish to GitHub Pages:
-  `quarto publish gh-pages --no-browser --no-prompt`
-- Regenerate the library CSV:
-  `python bds/exportar_csv.py`
-
-`bds/exportar_csv.py` requires `pandas` and an Excel reader such as `openpyxl`.
+- `npm install`, then `npm run importar` and `npm run admin:invitar`.
+- `npm run dev` (http://localhost:4321) or `npm run build && npm start`.
+- `npm run test:todo` builds and runs every suite.
 
 ## Editing Notes
 
-- Keep edits scoped to source files unless the user explicitly asks to inspect or
-  repair generated output.
-- The site content is Spanish. Preserve Spanish names, accents, and user-facing
-  wording.
-- Keep asset links relative to the Quarto page location. For example,
-  `pages/vbiblioteca.qmd` fetches `../bds/Biblioteca.csv`.
-- When adding PDFs or presentations, place files under the existing `pages/`
-  asset folders and ensure `_quarto.yml` resources include any new static path.
-- Before committing or publishing, check `git status --short`; this worktree may
-  contain generated changes in `_site/`.
+- The site content is Spanish (voseo). Preserve names, accents and wording.
+- The CSP forbids inline scripts and inline `style` attributes: use classes (see `src/lib/lomos.ts` and
+  `src/styles/lomos.css`) and `<script>` blocks that Astro bundles.
+- Every panel form carries the session's `_token`; the private API expects it in `X-Token`. Permissions are checked on
+  the server with `puede()` in `src/lib/acceso/web.ts`.
+- Never commit `datos/`, keys or the database. The repository is public.
+- Pin new dependencies to an exact version published at least two weeks earlier.

@@ -1,0 +1,53 @@
+/**
+ * La configuración del sitio, de las variables de entorno. En el VPS viven en /etc/hermesfar/env, nunca en git.
+ *
+ * - HERMESFAR_DATOS: la carpeta de la base y de los archivos (en local, ./datos).
+ * - HERMESFAR_ORIGEN: los orígenes públicos, separados por coma; el primero es el canónico
+ *   (en el VPS, «https://hermesf.ar,https://nuevo.hermesf.ar»).
+ * - HERMESFAR_RP_ID: el dominio de las llaves de acceso (por omisión, el del origen canónico). Con «hermesf.ar», una
+ *   llave creada en nuevo.hermesf.ar sigue sirviendo en hermesf.ar.
+ * - HERMESFAR_CLAVE: 32 bytes en base64 que cifran los secretos TOTP. En local, si falta, se genera una y se guarda en
+ *   la carpeta de datos.
+ */
+
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+export const carpetaDatos = resolve(process.env.HERMESFAR_DATOS || 'datos');
+export const carpetaMedia = join(carpetaDatos, 'media');
+
+export const origenes = (process.env.HERMESFAR_ORIGEN || 'http://localhost:4321')
+	.split(',')
+	.map((o) => o.trim().replace(/\/$/, ''))
+	.filter(Boolean);
+
+export const origenCanonico = origenes[0];
+export const rpId = process.env.HERMESFAR_RP_ID || new URL(origenCanonico).hostname;
+export const rpNombre = 'hermesf.ar';
+export const enProduccion = process.env.NODE_ENV === 'production';
+
+/** Prepara las carpetas de datos (la base, media/ y sus variantes). */
+export const prepararCarpetas = (): void => {
+	for (const carpeta of [carpetaDatos, carpetaMedia]) mkdirSync(carpeta, { recursive: true, mode: 0o750 });
+};
+
+let claveCache: Buffer | null = null;
+
+/** La clave que cifra los secretos TOTP. */
+export const claveCifrado = (): Buffer => {
+	if (claveCache) return claveCache;
+	const deEntorno = process.env.HERMESFAR_CLAVE;
+	if (deEntorno) {
+		const clave = Buffer.from(deEntorno, 'base64');
+		if (clave.length !== 32) throw new Error('HERMESFAR_CLAVE tiene que ser de 32 bytes en base64');
+		claveCache = clave;
+		return clave;
+	}
+	if (enProduccion) throw new Error('Falta HERMESFAR_CLAVE en el entorno');
+	prepararCarpetas();
+	const ruta = join(carpetaDatos, 'clave-local');
+	if (!existsSync(ruta)) writeFileSync(ruta, randomBytes(32).toString('base64'), { mode: 0o600 });
+	claveCache = Buffer.from(readFileSync(ruta, 'utf8').trim(), 'base64');
+	return claveCache;
+};

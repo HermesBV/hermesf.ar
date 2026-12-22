@@ -1,0 +1,126 @@
+---
+import Panel from '../../layouts/Panel.astro';
+import Icono from '../../components/Icono.astro';
+import { DURACIONES, anularInvitacion, crearInvitacion, listarInvitaciones, urlInvitacion, type Duracion } from '../../lib/acceso/invitaciones.ts';
+import { registrar } from '../../lib/acceso/registro.ts';
+import { desactivarUsuario, listarUsuarios } from '../../lib/acceso/usuarios.ts';
+import { noPermitido, origenDe, pideReautenticacion, puede, tokenValido } from '../../lib/acceso/web.ts';
+import { fechaCorta, fechaHora, iniciales } from '../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'gestionarPersonas')) return noPermitido();
+
+let error = '';
+let aviso = '';
+let linkNuevo: { url: string; nota: string; vence: string } | null = null;
+
+if (Astro.request.method === 'POST') {
+	const f = await Astro.request.formData();
+	if (!tokenValido(Astro.locals.sesion, f.get('_token'))) return noPermitido();
+	const origen = origenDe(Astro.locals);
+	const accion = f.get('accion');
+	if (accion === 'invitar') {
+		const rol = f.get('rol') === 'admin' ? 'admin' : 'editor';
+		const duracion = (Object.keys(DURACIONES).includes(String(f.get('vence'))) ? f.get('vence') : '7d') as Duracion;
+		const nota = String(f.get('nota') || '').trim().slice(0, 200);
+		// Invitar a otro administrador es delicado: pide haber usado la llave hace poco.
+		const reaut = rol === 'admin' ? pideReautenticacion(Astro, '/panel/personas') : null;
+		if (reaut) return Astro.redirect(reaut, 303);
+		const inv = crearInvitacion(rol, nota, DURACIONES[duracion], u.id);
+		registrar({ evento: 'invitacion-creada', resultado: 'ok', origen, usuarioId: u.id, detalle: `rol ${rol}, vence ${inv.venceEn}` });
+		linkNuevo = { url: urlInvitacion(inv.token), nota, vence: inv.venceEn };
+	} else if (accion === 'anular') {
+		if (anularInvitacion(Number(f.get('id')))) {
+			registrar({ evento: 'invitacion-anulada', resultado: 'ok', origen, usuarioId: u.id, detalle: `invitación ${f.get('id')}` });
+			aviso = 'Anulaste la invitación: el link ya no sirve.';
+		} else error = 'Esa invitación ya no se podía anular.';
+	} else if (accion === 'quitar') {
+		const reaut = pideReautenticacion(Astro, '/panel/personas');
+		if (reaut) return Astro.redirect(reaut, 303);
+		const r = desactivarUsuario(Number(f.get('id')), u);
+		if (r.ok) {
+			registrar({ evento: 'cuenta-desactivada', resultado: 'ok', origen, usuarioId: u.id, detalle: `${r.valor.nombre} (${r.valor.usuario})` });
+			aviso = `${r.valor.nombre} ya no tiene acceso. Se cerraron sus sesiones.`;
+		} else error = r.error;
+	}
+}
+
+const personas = listarUsuarios();
+const invitaciones = listarInvitaciones();
+const ESTADOS = { pendiente: ['estado--pendiente', 'Sin usar'], usada: ['estado--usada', 'Usada'], vencida: ['estado--vencida', 'Venció sin usar'], anulada: ['estado--revocada', 'Anulada'] } as const;
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo="Personas" seccion="personas">
+	<div class="panel__cabeza"><div><p class="volanta">Personas</p><h1 class="titulo-pagina">Quién <em>entra</em></h1></div></div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+	{aviso && <p class="aviso" role="status">{aviso}</p>}
+
+	<div class="dos-columnas">
+		<section class="caja" data-zona-acceso>
+			<h2 class="caja__titulo">Invitar a alguien</h2>
+			<p class="caja__nota">Nadie puede pedir acceso desde el sitio. Generás un link de un solo uso y se lo mandás vos.</p>
+			<form method="post" class="formulario">
+				<input type="hidden" name="_token" value={token}>
+				<input type="hidden" name="accion" value="invitar">
+				<label class="campo"><span>Para quién</span><input class="entrada" name="nota" maxlength="200" placeholder="Lucía, para cargar los libros de la mudanza"><small>Una nota para vos; la persona elige su nombre.</small></label>
+				<label class="campo campo--mitad"><span>Puede</span>
+					<select class="entrada" name="rol"><option value="editor">Editar la biblioteca</option><option value="admin">Administrar todo</option></select>
+				</label>
+				<label class="campo campo--mitad"><span>El link vence en</span>
+					<select class="entrada" name="vence"><option value="7d">7 días</option><option value="24h">24 horas</option><option value="30d">30 días</option></select>
+				</label>
+				<div class="formulario__acciones"><button class="boton" type="submit"><Icono nombre="mas" />Generar link</button></div>
+			</form>
+			{linkNuevo && (
+				<div class="aviso" role="status">
+					<b>Link listo{linkNuevo.nota && ` para ${linkNuevo.nota.split(/[,.]/)[0]}`}</b>
+					<div class="copiable"><code id="link-nuevo">{linkNuevo.url}</code><button class="boton boton--chico" type="button" data-copiar="link-nuevo"><Icono nombre="copiar" />Copiar</button></div>
+					<span>Solo se muestra esta vez. Mandalo por un chat privado: quien lo abra primero crea la cuenta. Vence el {fechaCorta(linkNuevo.vence)}.</span>
+				</div>
+			)}
+		</section>
+
+		<section class="caja">
+			<h2 class="caja__titulo">Con acceso</h2>
+			<ul class="renglones">
+				{personas.filter((p) => p.activo).map((p) => (
+					<li class="renglon">
+						<span class="renglon__icono">{iniciales(p.nombre)}</span>
+						<span class="renglon__texto"><b>{p.nombre}</b><small>{p.rol === 'admin' ? 'Administra todo' : 'Edita la biblioteca'} · {p.usuario} · {p.llaves} {p.llaves === 1 ? 'llave' : 'llaves'}{p.tiene_totp && ' · contraseña y código'}{p.ultimo_ingreso && ` · entró el ${fechaCorta(p.ultimo_ingreso)}`}</small></span>
+						{p.id !== u.id && (
+							<form method="post">
+								<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="quitar"><input type="hidden" name="id" value={p.id}>
+								<button class="boton boton--peligro boton--chico" type="submit">Quitar</button>
+							</form>
+						)}
+					</li>
+				))}
+			</ul>
+			{personas.some((p) => !p.activo) && <p class="caja__nota">Sin acceso: {personas.filter((p) => !p.activo).map((p) => p.nombre).join(', ')}.</p>}
+		</section>
+	</div>
+
+	<section class="caja">
+		<h2 class="caja__titulo">Invitaciones</h2>
+		{invitaciones.length === 0 ? <p class="caja__nota">Todavía no generaste ninguna.</p> : (
+			<div class="desliza"><table class="tabla-simple">
+				<thead><tr><th>Para</th><th>Puede</th><th>Estado</th><th>Creada</th><th>Vence</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
+				<tbody>
+					{invitaciones.map((i) => (
+						<tr>
+							<td>{i.nota || '—'}</td>
+							<td class="tenue">{i.rol === 'admin' ? 'Administrar todo' : 'Editar la biblioteca'}</td>
+							<td><span class={`estado ${ESTADOS[i.estado][0]}`}>{ESTADOS[i.estado][1]}{i.estado === 'usada' && i.usada_por_nombre && ` por ${i.usada_por_nombre}`}</span></td>
+							<td class="tenue">{fechaHora(i.creada_en)}</td>
+							<td class="tenue">{i.estado === 'pendiente' ? fechaCorta(i.vence_en) : '—'}</td>
+							<td>{i.estado === 'pendiente' && (
+								<form method="post"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="anular"><input type="hidden" name="id" value={i.id}>
+								<button class="boton boton--peligro boton--chico" type="submit">Anular</button></form>
+							)}</td>
+						</tr>
+					))}
+				</tbody>
+			</table></div>
+		)}
+	</section>
+</Panel>

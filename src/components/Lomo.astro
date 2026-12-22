@@ -1,0 +1,31 @@
+---
+/**
+ * Un libro dibujado: el lomo del estante (un link a su ficha), un lomo de adorno (sin foco) o la tapa de la ficha.
+ * La cinta arriba del lomo marca un libro prestado: forma, no solo color.
+ */
+import type { Libro } from '../lib/contenido.ts';
+import { claseColor, claseForma, type ModoColor } from '../lib/lomos.ts';
+
+interface Props { libro: Libro; modo: ModoColor; como?: 'estante' | 'adorno' | 'tapa' }
+const { libro: l, modo, como = 'estante' } = Astro.props;
+const color = claseColor(l, modo);
+const apellido = l.autor.split(/[,;]/)[0];
+---
+{como === 'tapa' ? (
+	<div class={`tapa-mini ${color}`}>
+		<small>{l.autor}</small><b>{l.titulo}</b><small>{l.editorial}</small>
+	</div>
+) : como === 'adorno' ? (
+	<span class={`lomo ${color} ${claseForma(l)} ${l.prestado ? 'lomo--prestado' : ''}`}>
+		{l.prestado && <span class="lomo__cinta" />}
+		<span class="lomo__titulo">{l.titulo}</span>
+		<span class="lomo__autor">{apellido}</span>
+	</span>
+) : (
+	<a class={`lomo ${color} ${claseForma(l)} ${l.prestado ? 'lomo--prestado' : ''}`} href={`/vbiblioteca/${l.id}`} data-lomo={l.id} title={`${l.titulo} — ${l.autor}`}>
+		{l.prestado && <span class="lomo__cinta" />}
+		<span class="lomo__titulo">{l.titulo}</span>
+		<span class="lomo__autor">{apellido}</span>
+		<span class="solo-lector">{l.autor}. {l.prestado ? 'Prestado' : 'En casa'}</span>
+	</a>
+)}

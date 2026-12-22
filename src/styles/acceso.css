@@ -1,0 +1,35 @@
+/* El acceso, la invitación y el panel: lo que se suma a los componentes de la maqueta. */
+
+.acceso__form { display: grid; gap: var(--esp-4); margin-top: var(--esp-4); text-align: left; }
+.acceso__tarjeta .aviso { text-align: left; }
+.acceso--panel { min-height: auto; padding-block: var(--esp-4); }
+.acceso .enlace-volver { justify-self: center; }
+.qr { width: min(220px, 100%); margin: 0 auto; background: #fff; padding: var(--esp-2); border-radius: var(--radio-m); border: 1px solid var(--linea); }
+.qr svg { display: block; width: 100%; height: auto; }
+.secreto { margin: 0; text-align: center; }
+.secreto code { font-family: var(--fuente-mono); font-size: var(--texto-s); letter-spacing: 0.06em; word-break: break-all; }
+.codigos { text-align: left; }
+.codigos__lista {
+	margin: 0; padding: var(--esp-3) var(--esp-4); border-radius: var(--radio-s);
+	background: var(--hoja); border: 1px solid var(--linea);
+	font-family: var(--fuente-mono); font-size: var(--texto-m); line-height: 1.8;
+	columns: 2; column-gap: var(--esp-5);
+}
+
+.panel__salir { margin-top: auto; }
+.renglon__form { display: grid; gap: 2px; }
+.entrada--sutil { min-height: 34px; padding: 0 var(--esp-2); margin-left: calc(-1 * var(--esp-2)); border-color: transparent; background: transparent; font-weight: 600; }
+.entrada--sutil:hover { border-color: var(--linea); }
+.caja details summary { cursor: pointer; list-style: none; }
+.caja details summary::-webkit-details-marker { display: none; }
+.alta-llave { display: flex; flex-wrap: wrap; gap: var(--esp-3); align-items: end; }
+.alta-llave .campo { flex: 1 1 220px; }
+.acceso__tarjeta .campo { text-align: left; }
+
+@media (max-width: 900px) {
+	.panel__pestanas--3 { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 640px) {
+	.barra__dentro > [data-alternar-tema] { margin-left: auto; }
+}

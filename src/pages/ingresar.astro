@@ -1,0 +1,77 @@
+---
+import Base from '../layouts/Base.astro';
+import Icono from '../components/Icono.astro';
+import { ingresarConClave, terminarIngresoConClave } from '../lib/acceso/flujos.ts';
+import { abrirSesion, origenDe, volverSeguro } from '../lib/acceso/web.ts';
+
+const volver = volverSeguro(Astro.url.searchParams.get('volver'));
+if (Astro.locals.usuario && Astro.request.method === 'GET') return Astro.redirect(volver, 303);
+
+let error = '';
+let paso: { segundoPaso: string; usuario: string } | null = null;
+
+if (Astro.request.method === 'POST') {
+	const f = await Astro.request.formData();
+	const origen = origenDe(Astro.locals);
+	if (f.get('accion') === 'clave') {
+		const r = await ingresarConClave(f.get('usuario'), f.get('clave'), origen);
+		if (r.ok) paso = r.valor; else error = r.error;
+	} else if (f.get('accion') === 'codigo') {
+		const r = terminarIngresoConClave(f.get('paso'), f.get('codigo'), origen);
+		if (r.ok) {
+			abrirSesion(Astro, r.valor);
+			return Astro.redirect(volverSeguro(f.get('volver')), 303);
+		}
+		error = r.error;
+	}
+}
+---
+<Base titulo="Acceso · hermesf.ar" privada>
+	<main class="envoltura acceso">
+		<div class="acceso__tarjeta" data-zona-acceso>
+			<span class="marca__sello acceso__sello">hf</span>
+			<h1 class="titulo-seccion">Acceso</h1>
+			<p class="aviso aviso--alerta" role="alert" data-aviso hidden={!error}>{error}</p>
+
+			{paso ? (
+				<form method="post" class="acceso__form">
+					<p class="acceso__texto">Escribí el código de 6 números de tu app de códigos.</p>
+					<input type="hidden" name="accion" value="codigo">
+					<input type="hidden" name="paso" value={paso.segundoPaso}>
+					<input type="hidden" name="volver" value={volver}>
+					<label class="campo"><span>Código</span>
+						<input class="entrada entrada--codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="14" required autofocus placeholder="000000">
+						<small>¿Sin el celular? Escribí uno de tus códigos de recuperación.</small>
+					</label>
+					<button class="boton boton--ancho" type="submit">Entrar</button>
+				</form>
+			) : (
+				<>
+					<p class="acceso__texto" data-solo-llaves>Entrá con la llave de acceso de tu teléfono o tu compu: la huella, la cara o el PIN.</p>
+					<p class="acceso__texto" data-sin-llaves hidden>Este navegador no tiene llaves de acceso. Entrá con tu contraseña y tu código.</p>
+					<button class="boton boton--grande boton--ancho" type="button" data-entrar-llave data-solo-llaves data-volver={volver}><Icono nombre="huella" />Entrar con llave de acceso</button>
+					<div class="acceso__o" data-solo-llaves>o</div>
+					<details data-respaldo open={!!error}>
+						<summary>Entrar con contraseña y código</summary>
+						<form method="post" class="acceso__form">
+							<input type="hidden" name="accion" value="clave">
+							<label class="campo"><span>Usuario</span>
+								<input class="entrada" name="usuario" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required maxlength="60" data-autocompletar-llave data-volver={volver}>
+							</label>
+							<label class="campo"><span>Contraseña</span>
+								<input class="entrada" name="clave" type="password" autocomplete="current-password" required maxlength="200">
+							</label>
+							<button class="boton boton--secundario boton--ancho" type="submit">Seguir</button>
+						</form>
+					</details>
+				</>
+			)}
+			<p class="acceso__pie">No hay registro abierto. Si Hermes te invitó, entrá por el link que te mandó.</p>
+		</div>
+	</main>
+</Base>
+
+<script>
+	import { iniciarAcceso } from '../scripts/acceso.ts';
+	iniciarAcceso();
+</script>

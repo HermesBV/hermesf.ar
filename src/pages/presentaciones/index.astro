@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import { obras, pagina, urlObra } from '../../lib/contenido.ts';
+import { markdown } from '../../lib/markdown.ts';
+import { fechaObra } from '../../lib/texto.ts';
+
+const texto = pagina('presentaciones');
+const lista = obras(['presentacion']);
+---
+<Base titulo="Presentaciones · Hermes Fernández" seccion="presentaciones" descripcion="Presentaciones de Hermes Fernández en seminarios y jornadas.">
+	<main class="envoltura">
+		<header class="cabeza-pagina">
+			<p class="volanta">Presentaciones</p>
+			<h1 class="titulo-pagina">En <em>seminarios</em> y jornadas</h1>
+			{texto?.cuerpo_md && <div class="bajada prosa" set:html={markdown(texto.cuerpo_md)} />}
+		</header>
+		<div class="tarjetas bloque--primero">
+			{lista.map((p) => (
+				<article class="tarjeta">
+					<p class="volanta">{p.lugar} · {fechaObra(p.fecha)}</p>
+					<h2 class="tarjeta__titulo">{p.titulo}</h2>
+					{p.resumen_md && <div class="tarjeta__dato prosa" set:html={markdown(p.resumen_md)} />}
+					{urlObra(p) && <a class="enlace-flecha" href={urlObra(p)!}>Bajar la presentación ({p.extension?.toUpperCase()})</a>}
+				</article>
+			))}
+		</div>
+	</main>
+</Base>

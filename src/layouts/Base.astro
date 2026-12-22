@@ -1,0 +1,83 @@
+---
+import '../styles/identidad.css';
+import '../styles/sitio.css';
+import '../styles/lomos.css';
+import '../styles/paginas.css';
+import '../styles/acceso.css';
+import fraunces from '../fuentes/fraunces.woff2?url';
+import sourceSans from '../fuentes/source-sans-3.woff2?url';
+import Icono from '../components/Icono.astro';
+import { contacto } from '../lib/contenido.ts';
+
+interface Props {
+	titulo: string;
+	descripcion?: string;
+	/** Qué sección marca la navegación. */
+	seccion?: 'inicio' | 'cv' | 'escritos' | 'presentaciones' | 'vbiblioteca' | '';
+	/** Las páginas privadas no se indexan ni llevan pie. */
+	privada?: boolean;
+}
+
+const { titulo, descripcion = 'Hermes Fernández: sociología, economía y datos. Escritos, presentaciones y su biblioteca.', seccion = '', privada = false } = Astro.props;
+const usuario = Astro.locals.usuario;
+const c = contacto();
+const SECCIONES = [
+	['inicio', '/', 'Inicio'],
+	['cv', '/cv', 'CV'],
+	['escritos', '/escritos', 'Escritos'],
+	['presentaciones', '/presentaciones', 'Presentaciones'],
+	['vbiblioteca', '/vbiblioteca', 'vBiblioteca'],
+] as const;
+const canonica = new URL(Astro.url.pathname, Astro.site).href;
+---
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>{titulo}</title>
+	<meta name="description" content={descripcion}>
+	{privada ? <meta name="robots" content="noindex, nofollow"> : <link rel="canonical" href={canonica}>}
+	<meta property="og:title" content={titulo}>
+	<meta property="og:description" content={descripcion}>
+	<meta property="og:type" content="website">
+	<meta property="og:locale" content="es_AR">
+	<meta name="color-scheme" content="light dark">
+	<link rel="preload" href={fraunces} as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href={sourceSans} as="font" type="font/woff2" crossorigin>
+	<script is:inline src="/tema.js"></script>
+	<slot name="cabeza" />
+</head>
+<body>
+	<a class="saltar" href="#contenido">Saltar al contenido</a>
+	<header class="barra">
+		<div class="envoltura barra__dentro">
+			<a class="marca" href="/"><span class="marca__sello">hf</span><span class="marca__nombre">Hermes Fernández</span></a>
+			<nav class="navegacion" aria-label="Secciones">
+				{SECCIONES.map(([clave, href, texto]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}>{texto}</a>)}
+			</nav>
+			<button class="boton-icono" type="button" data-alternar-tema aria-label="Cambiar entre tema claro y oscuro"><Icono nombre="luna" /></button>
+			<details class="menu-movil">
+				<summary class="boton-icono" aria-label="Menú"><Icono nombre="menu" /></summary>
+				<nav aria-label="Secciones">
+					{SECCIONES.map(([clave, href, texto]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}>{texto}</a>)}
+				</nav>
+			</details>
+		</div>
+	</header>
+	<div id="contenido"><slot /></div>
+	{!privada && (
+		<footer class="pie">
+			<div class="envoltura pie__dentro">
+				<span>© {new Date().getFullYear()} Hermes Fernández</span>
+				{c.correo && <a href={`mailto:${c.correo}`}>{c.correo}</a>}
+				{c.linkedin && <a href={c.linkedin} rel="me noopener">LinkedIn</a>}
+				{c.github && <a href={c.github} rel="me noopener">GitHub</a>}
+				{usuario
+					? <a class="pie__acceso" href="/panel"><Icono nombre="llave" />Panel</a>
+					: <a class="pie__acceso" href="/ingresar" rel="nofollow"><Icono nombre="llave" />Acceso</a>}
+			</div>
+		</footer>
+	)}
+</body>
+</html>

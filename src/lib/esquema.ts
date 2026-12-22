@@ -1,0 +1,220 @@
+/**
+ * Las migraciones de la base, en orden. La base guarda en `user_version` cuántas aplicó; nunca se edita una migración
+ * ya publicada: se agrega otra.
+ */
+
+export const migraciones: string[] = [
+	// 1. El esquema inicial.
+	`
+	CREATE TABLE meta (
+		clave TEXT PRIMARY KEY,
+		valor TEXT NOT NULL
+	) STRICT;
+	INSERT INTO meta (clave, valor) VALUES ('version_contenido', '1');
+
+	-- Las personas con acceso. El respaldo (contraseña y TOTP) es opcional.
+	CREATE TABLE usuarios (
+		id INTEGER PRIMARY KEY,
+		usuario TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		nombre TEXT NOT NULL,
+		rol TEXT NOT NULL CHECK (rol IN ('admin', 'editor')),
+		activo INTEGER NOT NULL DEFAULT 1,
+		id_webauthn BLOB NOT NULL UNIQUE,
+		hash_clave TEXT,
+		totp_cifrado TEXT,
+		totp_ultimo_paso INTEGER,
+		invitado_por INTEGER REFERENCES usuarios(id),
+		creado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		desactivado_en TEXT
+	) STRICT;
+
+	CREATE TABLE llaves (
+		id TEXT PRIMARY KEY,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		clave_publica BLOB NOT NULL,
+		contador INTEGER NOT NULL DEFAULT 0,
+		transportes TEXT,
+		nombre TEXT NOT NULL,
+		respaldada INTEGER NOT NULL DEFAULT 0,
+		creada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		usada_en TEXT
+	) STRICT;
+	CREATE INDEX llaves_usuario ON llaves(usuario_id);
+
+	CREATE TABLE codigos_recuperacion (
+		id INTEGER PRIMARY KEY,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		hash TEXT NOT NULL,
+		usado_en TEXT
+	) STRICT;
+	CREATE INDEX codigos_usuario ON codigos_recuperacion(usuario_id);
+
+	CREATE TABLE invitaciones (
+		id INTEGER PRIMARY KEY,
+		hash_token TEXT NOT NULL UNIQUE,
+		rol TEXT NOT NULL CHECK (rol IN ('admin', 'editor')),
+		nota TEXT NOT NULL DEFAULT '',
+		creada_por INTEGER REFERENCES usuarios(id),
+		creada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		vence_en TEXT NOT NULL,
+		usada_en TEXT,
+		usada_por INTEGER REFERENCES usuarios(id),
+		anulada_en TEXT
+	) STRICT;
+
+	CREATE TABLE sesiones (
+		hash_id TEXT PRIMARY KEY,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		creada_en TEXT NOT NULL,
+		usada_en TEXT NOT NULL,
+		vence_en TEXT NOT NULL,
+		reautenticada_en TEXT NOT NULL,
+		token_formularios TEXT NOT NULL,
+		ip TEXT,
+		agente TEXT
+	) STRICT;
+	CREATE INDEX sesiones_usuario ON sesiones(usuario_id);
+
+	-- Los desafíos de WebAuthn y los pasos a medio camino (contraseña bien, falta el código), de vida corta.
+	CREATE TABLE desafios (
+		id TEXT PRIMARY KEY,
+		tipo TEXT NOT NULL,
+		valor TEXT NOT NULL,
+		usuario_id INTEGER,
+		datos TEXT,
+		vence_en TEXT NOT NULL
+	) STRICT;
+
+	CREATE TABLE accesos (
+		id INTEGER PRIMARY KEY,
+		cuando TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		usuario_id INTEGER,
+		nombre_intentado TEXT,
+		evento TEXT NOT NULL,
+		resultado TEXT NOT NULL CHECK (resultado IN ('ok', 'fallo', 'frenado', 'info')),
+		ip TEXT,
+		agente TEXT,
+		detalle TEXT
+	) STRICT;
+	CREATE INDEX accesos_cuando ON accesos(cuando);
+	CREATE INDEX accesos_ip ON accesos(ip, cuando);
+	CREATE INDEX accesos_nombre ON accesos(nombre_intentado, cuando);
+
+	-- La biblioteca.
+	CREATE TABLE libros (
+		id INTEGER PRIMARY KEY,
+		titulo TEXT NOT NULL,
+		autor TEXT NOT NULL DEFAULT '',
+		editorial TEXT NOT NULL DEFAULT '',
+		anio INTEGER,
+		pais TEXT NOT NULL DEFAULT '',
+		notas TEXT NOT NULL DEFAULT '',
+		creado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		creado_por INTEGER REFERENCES usuarios(id),
+		actualizado_en TEXT,
+		actualizado_por INTEGER REFERENCES usuarios(id),
+		borrado_en TEXT
+	) STRICT;
+
+	CREATE TABLE prestamos (
+		id INTEGER PRIMARY KEY,
+		libro_id INTEGER NOT NULL REFERENCES libros(id),
+		a_quien TEXT NOT NULL DEFAULT '',
+		desde TEXT,
+		hasta TEXT,
+		nota TEXT NOT NULL DEFAULT '',
+		creado_por INTEGER REFERENCES usuarios(id)
+	) STRICT;
+	CREATE UNIQUE INDEX prestamos_abierto ON prestamos(libro_id) WHERE hasta IS NULL;
+
+	CREATE VIRTUAL TABLE libros_busqueda USING fts5(
+		titulo, autor, editorial, content='libros', content_rowid='id',
+		tokenize = 'unicode61 remove_diacritics 2'
+	);
+	CREATE TRIGGER libros_ai AFTER INSERT ON libros BEGIN
+		INSERT INTO libros_busqueda(rowid, titulo, autor, editorial) VALUES (new.id, new.titulo, new.autor, new.editorial);
+	END;
+	CREATE TRIGGER libros_ad AFTER DELETE ON libros BEGIN
+		INSERT INTO libros_busqueda(libros_busqueda, rowid, titulo, autor, editorial) VALUES ('delete', old.id, old.titulo, old.autor, old.editorial);
+	END;
+	CREATE TRIGGER libros_au AFTER UPDATE ON libros BEGIN
+		INSERT INTO libros_busqueda(libros_busqueda, rowid, titulo, autor, editorial) VALUES ('delete', old.id, old.titulo, old.autor, old.editorial);
+		INSERT INTO libros_busqueda(rowid, titulo, autor, editorial) VALUES (new.id, new.titulo, new.autor, new.editorial);
+	END;
+
+	-- El contenido del sitio.
+	CREATE TABLE archivos (
+		id INTEGER PRIMARY KEY,
+		sha256 TEXT NOT NULL UNIQUE,
+		nombre TEXT NOT NULL,
+		tipo TEXT NOT NULL,
+		bytes INTEGER NOT NULL,
+		extension TEXT NOT NULL,
+		variantes TEXT NOT NULL DEFAULT '[]',
+		subido_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		subido_por INTEGER REFERENCES usuarios(id)
+	) STRICT;
+
+	CREATE TABLE paginas (
+		slug TEXT PRIMARY KEY,
+		titulo TEXT NOT NULL,
+		cuerpo_md TEXT NOT NULL DEFAULT '',
+		actualizado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		actualizado_por INTEGER REFERENCES usuarios(id)
+	) STRICT;
+
+	CREATE TABLE paginas_versiones (
+		id INTEGER PRIMARY KEY,
+		slug TEXT NOT NULL REFERENCES paginas(slug),
+		titulo TEXT NOT NULL,
+		cuerpo_md TEXT NOT NULL,
+		guardada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		guardada_por INTEGER REFERENCES usuarios(id)
+	) STRICT;
+
+	CREATE TABLE cv_secciones (
+		id INTEGER PRIMARY KEY,
+		titulo TEXT NOT NULL,
+		orden INTEGER NOT NULL
+	) STRICT;
+
+	CREATE TABLE cv_entradas (
+		id INTEGER PRIMARY KEY,
+		seccion_id INTEGER NOT NULL REFERENCES cv_secciones(id) ON DELETE CASCADE,
+		titulo TEXT NOT NULL,
+		lugar TEXT NOT NULL DEFAULT '',
+		periodo TEXT NOT NULL DEFAULT '',
+		detalle_md TEXT NOT NULL DEFAULT '',
+		orden INTEGER NOT NULL
+	) STRICT;
+
+	-- Escritos y presentaciones.
+	CREATE TABLE obras (
+		id INTEGER PRIMARY KEY,
+		slug TEXT NOT NULL UNIQUE,
+		tipo TEXT NOT NULL CHECK (tipo IN ('escrito', 'informe', 'presentacion')),
+		titulo TEXT NOT NULL,
+		serie TEXT NOT NULL DEFAULT '',
+		numero INTEGER,
+		fecha TEXT NOT NULL,
+		lugar TEXT NOT NULL DEFAULT '',
+		resumen_md TEXT NOT NULL DEFAULT '',
+		archivo_id INTEGER REFERENCES archivos(id),
+		minutos_lectura INTEGER,
+		publicada INTEGER NOT NULL DEFAULT 1,
+		creada_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		actualizada_en TEXT
+	) STRICT;
+
+	-- Las direcciones del sitio viejo que redirigen a las nuevas.
+	CREATE TABLE redirecciones (
+		desde TEXT PRIMARY KEY,
+		hacia TEXT NOT NULL
+	) STRICT;
+
+	CREATE TABLE ajustes (
+		clave TEXT PRIMARY KEY,
+		valor TEXT NOT NULL
+	) STRICT;
+	`,
+];

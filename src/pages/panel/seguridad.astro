@@ -1,0 +1,189 @@
+---
+import Panel from '../../layouts/Panel.astro';
+import Icono from '../../components/Icono.astro';
+import { empezarRespaldo, terminarRespaldo, type Reintento } from '../../lib/acceso/flujos.ts';
+import { borrarLlave, llavesDe, metodosRestantes, renombrarLlave } from '../../lib/acceso/llaves.ts';
+import { registrar, ultimosAccesos, type Evento } from '../../lib/acceso/registro.ts';
+import { codigosSinUsar, generarCodigos, CLAVE_MINIMA } from '../../lib/acceso/respaldo.ts';
+import { cerrarOtrasSesiones, sesionesDe } from '../../lib/acceso/sesiones.ts';
+import { usuarioPorId } from '../../lib/acceso/usuarios.ts';
+import { noPermitido, origenDe, pideReautenticacion, puede, tokenValido } from '../../lib/acceso/web.ts';
+import { fechaCorta, fechaHora } from '../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+const s = Astro.locals.sesion!;
+const origen = origenDe(Astro.locals);
+let error = '';
+let aviso = '';
+let altaRespaldo: Reintento | null = null;
+let codigosNuevos: string[] | null = null;
+
+if (Astro.request.method === 'POST') {
+	const f = await Astro.request.formData();
+	if (!tokenValido(s, f.get('_token'))) return noPermitido();
+	const accion = String(f.get('accion'));
+	// Lo delicado pide haber usado la llave hace poco.
+	if (['borrar', 'respaldo', 'codigos'].includes(accion)) {
+		const reaut = pideReautenticacion(Astro, '/panel/seguridad');
+		if (reaut) return Astro.redirect(reaut, 303);
+	}
+	const id = String(f.get('id') || '');
+	if (accion === 'renombrar') {
+		const nombre = String(f.get('nombre') || '').trim();
+		if (nombre && renombrarLlave(u.id, id, nombre)) {
+			registrar({ evento: 'llave-renombrada', resultado: 'ok', origen, usuarioId: u.id, detalle: nombre });
+			aviso = 'Listo, cambiaste el nombre de la llave.';
+		} else error = 'No se pudo cambiar el nombre.';
+	} else if (accion === 'borrar') {
+		if (metodosRestantes(u.id, id) < 1) error = 'Es tu única forma de entrar: agregá otra llave o el respaldo antes de borrarla.';
+		else if (borrarLlave(u.id, id)) {
+			registrar({ evento: 'llave-borrada', resultado: 'ok', origen, usuarioId: u.id });
+			aviso = 'Borraste la llave. Ese dispositivo ya no puede entrar.';
+		} else error = 'Esa llave ya no estaba.';
+	} else if (accion === 'respaldo') {
+		const r = await empezarRespaldo(u, f.get('clave'));
+		if (r.ok) altaRespaldo = r.valor; else error = r.error;
+	} else if (accion === 'respaldo-confirmar') {
+		const r = await terminarRespaldo(u, f.get('paso'), f.get('codigo'), origen);
+		if (r.ok) { codigosNuevos = r.valor; aviso = 'Listo: ya podés entrar con tu contraseña y el código de la app.'; }
+		else { error = r.error; altaRespaldo = r.reintento ?? null; }
+	} else if (accion === 'codigos') {
+		codigosNuevos = generarCodigos(u.id);
+		registrar({ evento: 'codigos-generados', resultado: 'ok', origen, usuarioId: u.id });
+		aviso = 'Generaste códigos nuevos. Los anteriores ya no sirven.';
+	} else if (accion === 'cerrar-otras') {
+		const n = cerrarOtrasSesiones(u.id, s.hash);
+		registrar({ evento: 'sesiones-cerradas', resultado: 'ok', origen, usuarioId: u.id, detalle: `${n}` });
+		aviso = n ? `Cerraste ${n} ${n === 1 ? 'sesión' : 'sesiones'}.` : 'No había otras sesiones abiertas.';
+	}
+}
+
+const llaves = llavesDe(u.id);
+const fila = usuarioPorId(u.id)!;
+const conRespaldo = !!fila.hash_clave && !!fila.totp_cifrado;
+const sesiones = sesionesDe(u.id);
+const accesos = puede(u, 'verRegistro') ? ultimosAccesos(90, 100) : [];
+const dispositivo = (agente: string | null): string => {
+	const a = agente || '';
+	const sistema = /iPhone/.test(a) ? 'iPhone' : /iPad/.test(a) ? 'iPad' : /Android/.test(a) ? 'Android' : /Windows/.test(a) ? 'Windows' : /Mac OS X/.test(a) ? 'Mac' : /Linux/.test(a) ? 'Linux' : 'Otro';
+	const navegador = /Edg\//.test(a) ? 'Edge' : /Firefox\//.test(a) ? 'Firefox' : /Chrome\//.test(a) ? 'Chrome' : /Safari\//.test(a) ? 'Safari' : '';
+	return [sistema, navegador].filter(Boolean).join(' · ');
+};
+const EVENTOS: Record<Evento, string> = {
+	'ingreso-llave': 'Entró con llave', 'ingreso-clave': 'Contraseña', 'ingreso-codigo': 'Entró con contraseña y código',
+	'ingreso-recuperacion': 'Entró con un código de recuperación', reautenticacion: 'Confirmó que era quien decía', salida: 'Salió',
+	'invitacion-creada': 'Generó una invitación', 'invitacion-anulada': 'Anuló una invitación', 'invitacion-usada': 'Aceptó una invitación',
+	'invitacion-invalida': 'Link de invitación que no sirve', 'cuenta-creada': 'Alta de cuenta', 'cuenta-desactivada': 'Le quitó el acceso a alguien',
+	'llave-agregada': 'Agregó una llave', 'llave-borrada': 'Borró una llave', 'llave-renombrada': 'Renombró una llave',
+	'respaldo-configurado': 'Configuró el respaldo', 'codigos-generados': 'Generó códigos de recuperación', 'sesiones-cerradas': 'Cerró otras sesiones',
+};
+const RESULTADOS = { ok: 'estado--usada', fallo: 'estado--error', frenado: 'estado--error', info: 'estado--vencida' } as const;
+---
+<Panel titulo="Seguridad" seccion="seguridad">
+	<div class="panel__cabeza"><div><p class="volanta">Seguridad</p><h1 class="titulo-pagina">Tus <em>llaves</em></h1></div></div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+	{aviso && <p class="aviso" role="status">{aviso}</p>}
+
+	{codigosNuevos && (
+		<div class="aviso aviso--alerta codigos">
+			<b>Tus códigos de recuperación</b>
+			<span>Sirven para entrar sin el celular, una vez cada uno. Imprimilos o guardalos en un lugar seguro: no se vuelven a mostrar.</span>
+			<pre id="codigos" class="codigos__lista">{codigosNuevos.join('\n')}</pre>
+			<button class="boton boton--secundario boton--chico" type="button" data-copiar="codigos"><Icono nombre="copiar" />Copiar los códigos</button>
+		</div>
+	)}
+
+	<div class="dos-columnas">
+		<section class="caja" data-zona-acceso>
+			<h2 class="caja__titulo">Llaves de acceso</h2>
+			<p class="caja__nota">Con dos llaves (el teléfono y la compu) no te quedás afuera si perdés una.</p>
+			<ul class="renglones">
+				{llaves.map((l) => (
+					<li class="renglon">
+						<span class="renglon__icono"><Icono nombre={/iPhone|Android|iPad/.test(l.nombre) ? 'telefono' : 'compu'} /></span>
+						<form method="post" class="renglon__texto renglon__form">
+							<input type="hidden" name="_token" value={s.tokenFormularios}><input type="hidden" name="accion" value="renombrar"><input type="hidden" name="id" value={l.id}>
+							<label><span class="solo-lector">Nombre de la llave</span><input class="entrada entrada--sutil" name="nombre" value={l.nombre} maxlength="60" required></label>
+							<small>Creada el {fechaCorta(l.creada_en)}{l.usada_en ? ` · usada el ${fechaHora(l.usada_en)}` : ' · sin usar todavía'}</small>
+						</form>
+						<form method="post">
+							<input type="hidden" name="_token" value={s.tokenFormularios}><input type="hidden" name="accion" value="borrar"><input type="hidden" name="id" value={l.id}>
+							<button class="boton boton--peligro boton--chico" type="submit">Borrar</button>
+						</form>
+					</li>
+				))}
+				{llaves.length === 0 && <li class="renglon"><span class="renglon__texto"><small>Todavía no tenés llaves. Entrás con tu contraseña y el código.</small></span></li>}
+			</ul>
+			<p class="aviso aviso--alerta" role="alert" data-aviso hidden></p>
+			<div class="alta-llave" data-solo-llaves>
+				<label class="campo"><span>Nombre de la llave nueva</span><input class="entrada" id="nombre-llave" maxlength="60" placeholder="Por ejemplo: Notebook del trabajo"></label>
+				<button class="boton" type="button" data-agregar-llave><Icono nombre="mas" />Agregar una llave en este dispositivo</button>
+			</div>
+		</section>
+
+		<section class="caja">
+			<h2 class="caja__titulo">Respaldo</h2>
+			<p class="caja__nota">Contraseña más el código de una app del celular, por si no tenés tus llaves a mano.</p>
+			{altaRespaldo ? (
+				<form method="post" class="acceso__form">
+					<p class="acceso__ayuda">Escaneá este QR con tu app de códigos (o cargá el secreto a mano) y escribí el código que muestra.</p>
+					<div class="qr" set:html={altaRespaldo.qrSvg} />
+					<p class="secreto"><code>{altaRespaldo.secretoLegible}</code></p>
+					<input type="hidden" name="_token" value={s.tokenFormularios}><input type="hidden" name="accion" value="respaldo-confirmar"><input type="hidden" name="paso" value={altaRespaldo.paso}>
+					<label class="campo"><span>Código de 6 números</span><input class="entrada entrada--codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="000000"></label>
+					<button class="boton" type="submit">Confirmar</button>
+				</form>
+			) : (
+				<>
+					<ul class="renglones">
+						<li class="renglon"><span class="renglon__icono"><Icono nombre="llave" /></span><span class="renglon__texto"><b>Contraseña y código del celular</b><small>{conRespaldo ? `Configurado · tu usuario es «${u.usuario}»` : 'Sin configurar'}</small></span></li>
+						{conRespaldo && <li class="renglon"><span class="renglon__icono"><Icono nombre="documento" /></span><span class="renglon__texto"><b>Códigos de recuperación</b><small>{codigosSinUsar(u.id)} de 10 sin usar</small></span>
+							<form method="post"><input type="hidden" name="_token" value={s.tokenFormularios}><input type="hidden" name="accion" value="codigos"><button class="boton boton--secundario boton--chico" type="submit">Generar nuevos</button></form></li>}
+					</ul>
+					<details>
+						<summary class="enlace-flecha">{conRespaldo ? 'Cambiar la contraseña y el código' : 'Configurar el respaldo'}</summary>
+						<form method="post" class="acceso__form">
+							<input type="hidden" name="_token" value={s.tokenFormularios}><input type="hidden" name="accion" value="respaldo">
+							<label class="campo"><span>Contraseña nueva</span><input class="entrada" name="clave" type="password" autocomplete="new-password" minlength={CLAVE_MINIMA} maxlength="200" required><small>{CLAVE_MINIMA} caracteres o más; mejor una frase de varias palabras.</small></label>
+							<button class="boton boton--secundario" type="submit">Seguir</button>
+						</form>
+					</details>
+				</>
+			)}
+		</section>
+	</div>
+
+	<section class="caja">
+		<div class="caja__cabeza">
+			<h2 class="caja__titulo">Sesiones abiertas</h2>
+			{sesiones.length > 1 && (
+				<form method="post"><input type="hidden" name="_token" value={s.tokenFormularios}><input type="hidden" name="accion" value="cerrar-otras">
+				<button class="boton boton--peligro boton--chico" type="submit"><Icono nombre="salir" />Cerrar las otras</button></form>
+			)}
+		</div>
+		<ul class="renglones">
+			{sesiones.map((x) => (
+				<li class="renglon"><span class="renglon__texto"><b>{dispositivo(x.agente)}{x.hash_id === s.hash && ' · esta'}</b><small>Desde el {fechaCorta(x.creada_en)} · último uso {fechaHora(x.usada_en)}</small></span></li>
+			))}
+		</ul>
+	</section>
+
+	{puede(u, 'verRegistro') && (
+		<section class="caja">
+			<div class="caja__cabeza"><h2 class="caja__titulo">Registro de accesos</h2><span class="caja__nota">Los últimos 90 días</span></div>
+			<div class="desliza"><table class="tabla-simple">
+				<thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Desde</th></tr></thead>
+				<tbody>
+					{accesos.map((a) => (
+						<tr>
+							<td class="tenue">{fechaHora(a.cuando)}</td>
+							<td>{a.nombre || a.nombre_intentado || '—'}</td>
+							<td><span class={`estado ${RESULTADOS[a.resultado as keyof typeof RESULTADOS] || ''}`}>{EVENTOS[a.evento] || a.evento}{a.resultado === 'fallo' && ': falló'}{a.resultado === 'frenado' && ': frenado'}</span></td>
+							<td class="tenue">{dispositivo(a.agente)} · {a.ip}</td>
+						</tr>
+					))}
+				</tbody>
+			</table></div>
+		</section>
+	)}
+</Panel>

@@ -1,0 +1,40 @@
+---
+import Base from './Base.astro';
+import Icono, { type NombreIcono } from '../components/Icono.astro';
+import { puede } from '../lib/acceso/web.ts';
+import { iniciales } from '../lib/texto.ts';
+
+interface Props { titulo: string; seccion: 'resumen' | 'personas' | 'seguridad' | '' }
+const { titulo, seccion } = Astro.props;
+const u = Astro.locals.usuario!;
+const s = Astro.locals.sesion!;
+const SECCIONES: Array<[string, string, string, NombreIcono]> = [
+	['resumen', '/panel', 'Resumen', 'casa'],
+	...(puede(u, 'gestionarPersonas') ? [['personas', '/panel/personas', 'Personas', 'personas'] as [string, string, string, NombreIcono]] : []),
+	['seguridad', '/panel/seguridad', 'Seguridad', 'escudo'],
+];
+---
+<Base titulo={`${titulo} · Panel`} privada>
+	<meta slot="cabeza" name="token-formularios" content={s.tokenFormularios}>
+	<div class="panel">
+		<aside class="panel__lateral">
+			<div class="panel__quien"><span class="marca__sello">{iniciales(u.nombre)}</span><div><b>{u.nombre.split(' ')[0]}</b><small>{u.rol === 'admin' ? 'Administra todo' : 'Edita la biblioteca'}</small></div></div>
+			<nav class="panel__nav" aria-label="Panel">
+				{SECCIONES.map(([clave, href, texto, icono]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}><Icono nombre={icono} /><span>{texto}</span></a>)}
+			</nav>
+			<form method="post" action="/salir" class="panel__salir">
+				<input type="hidden" name="_token" value={s.tokenFormularios}>
+				<button class="boton boton--secundario boton--chico" type="submit"><Icono nombre="salir" />Salir</button>
+			</form>
+		</aside>
+		<main class="panel__cuerpo"><slot /></main>
+		<nav class="panel__pestanas panel__pestanas--3" aria-label="Panel">
+			{SECCIONES.map(([clave, href, texto, icono]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}><Icono nombre={icono} /><span>{texto}</span></a>)}
+		</nav>
+	</div>
+</Base>
+
+<script>
+	import { iniciarAcceso } from '../scripts/acceso.ts';
+	iniciarAcceso();
+</script>

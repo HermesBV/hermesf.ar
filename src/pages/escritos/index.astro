@@ -1,0 +1,30 @@
+---
+import Base from '../../layouts/Base.astro';
+import ListaObras from '../../components/ListaObras.astro';
+import { obras, pagina } from '../../lib/contenido.ts';
+import { markdown } from '../../lib/markdown.ts';
+
+const texto = pagina('escritos');
+const propios = obras(['escrito']);
+const informes = obras(['informe']);
+---
+<Base titulo="Escritos · Hermes Fernández" seccion="escritos" descripcion="Ponencias, trabajos e informes de coyuntura macroeconómica de Hermes Fernández, en PDF.">
+	<main class="envoltura">
+		<header class="cabeza-pagina">
+			<p class="volanta">Escritos</p>
+			<h1 class="titulo-pagina">Lo que <em>escribí</em></h1>
+			{texto?.cuerpo_md && <div class="bajada prosa" set:html={markdown(texto.cuerpo_md)} />}
+		</header>
+		<section class="bloque bloque--primero">
+			<div class="bloque__cabeza"><h2 class="titulo-seccion">Ponencias y trabajos</h2></div>
+			<ListaObras lista={propios} />
+		</section>
+		<section class="bloque" id="informes">
+			<div class="bloque__cabeza">
+				<h2 class="titulo-seccion">Informes de coyuntura macroeconómica</h2>
+				<p class="caja__nota">Colaboración · IIEP-Macro, FCE-UBA</p>
+			</div>
+			<ListaObras lista={informes} />
+		</section>
+	</main>
+</Base>

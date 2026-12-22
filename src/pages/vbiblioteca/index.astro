@@ -1,0 +1,151 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icono from '../../components/Icono.astro';
+import Lomo from '../../components/Lomo.astro';
+import { DECADAS, PAISES_COLOR, decadaDe, filtrarLibros, libros, pagina, paises, type Filtros } from '../../lib/contenido.ts';
+import { claseColor, modoColor } from '../../lib/lomos.ts';
+import { markdown } from '../../lib/markdown.ts';
+import { normalizar } from '../../lib/texto.ts';
+
+const p = Astro.url.searchParams;
+const todos = libros();
+const listaPaises = paises(todos);
+const filtros: Filtros = {
+	q: (p.get('q') || '').slice(0, 100),
+	pais: listaPaises.includes(p.get('pais') || '') ? p.get('pais')! : undefined,
+	decada: /^[0-8]$/.test(p.get('decada') || '') ? Number(p.get('decada')) : undefined,
+	estado: p.get('estado') === 'casa' || p.get('estado') === 'prestado' ? (p.get('estado') as 'casa' | 'prestado') : undefined,
+	orden: p.get('orden') === 'titulo' || p.get('orden') === 'anio' ? (p.get('orden') as 'titulo' | 'anio') : 'autor',
+};
+const modo = p.get('modo') === 'lista' ? 'lista' : 'estante';
+const color = modoColor(p.get('color'));
+const lista = filtrarLibros(todos, filtros);
+const texto = pagina('vbiblioteca');
+
+const porDecada = DECADAS.map((_, i) => todos.filter((l) => decadaDe(l.anio) === i).length);
+const decadas = DECADAS.slice(1).map((nombre, j) => ({ nombre, i: j + 1, n: porDecada[j + 1] }));
+const maximo = Math.max(...decadas.map((d) => d.n));
+const prestados = todos.filter((l) => l.prestado).length;
+
+/** El mismo enlace con un filtro cambiado (o quitado). */
+const con = (cambios: Record<string, string | undefined>): string => {
+	const u = new URLSearchParams(p);
+	for (const [k, v] of Object.entries(cambios)) v ? u.set(k, v) : u.delete(k);
+	const s = u.toString();
+	return `/vbiblioteca${s ? `?${s}` : ''}`;
+};
+const buscable = (t: string, a: string, e: string): string => normalizar(`${t} ${a} ${e}`);
+---
+<Base titulo="vBiblioteca · Hermes Fernández" seccion="vbiblioteca" descripcion={`Los ${todos.length} libros de la biblioteca de Hermes Fernández: buscá por título, autor o editorial.`}>
+	<main class="envoltura">
+		<header class="cabeza-pagina">
+			<p class="volanta">vBiblioteca</p>
+			<h1 class="titulo-pagina">{texto?.titulo.replace(/\s*\S+\s+\S+$/, '') || 'Los libros de'} <em>{texto?.titulo.split(' ').slice(-2).join(' ') || 'mi casa'}</em></h1>
+			{texto?.cuerpo_md && <div class="bajada prosa" set:html={markdown(texto.cuerpo_md)} />}
+		</header>
+
+		<section class="estadisticas" aria-label="La biblioteca en números">
+			<div class="estadisticas__cifras">
+				<div><b class="cifra">{todos.length}</b><span>libros</span></div>
+				<div><b class="cifra">{listaPaises.length}</b><span>países</span></div>
+				<div><b class="cifra">{decadas.filter((d) => d.n).length}</b><span>décadas</span></div>
+				<div><b class="cifra">{prestados}</b><span>prestados</span></div>
+			</div>
+			<div class="histograma" role="list" aria-label="Libros por década de edición">
+				{decadas.map((d) => (
+					<a role="listitem" href={con({ decada: String(d.i) })} title={`${d.nombre}: ${d.n} libros`} aria-label={`${d.nombre}: ${d.n} libros`}>
+						<i class={`barra-${Math.max(0, Math.round((d.n / maximo) * 20))} ${color === 'decada' ? `c-d${d.i}` : 'c-marca'}`} />
+						<span>{d.nombre.replace('Hasta ', '≤')}</span>
+					</a>
+				))}
+			</div>
+			{color === 'decada' && <div class="leyenda-color"><span>Más viejo</span><span>{decadas.map((d) => <i class={`c-d${d.i}`} />)}</span><span>más nuevo</span></div>}
+			{color === 'pais' && <div class="leyenda-color">{[...PAISES_COLOR, 'Otros'].map((nombre, i) => <span><i class={`c-p${i + 1}`} />{nombre}</span>)}</div>}
+		</section>
+
+		<form class="buscador" method="get" action="/vbiblioteca" data-buscador>
+			<div class="buscador__fila">
+				<label class="buscador__caja"><Icono nombre="lupa" /><span class="solo-lector">Buscar</span>
+					<input class="entrada" id="busqueda" name="q" type="search" placeholder="Título, autor o editorial" value={filtros.q} autocomplete="off" maxlength="100">
+				</label>
+				<div class="buscador__filtros">
+					<select class="selector" name="pais" aria-label="País">
+						<option value="">Todos los países</option>
+						{listaPaises.map((x) => <option selected={x === filtros.pais}>{x}</option>)}
+					</select>
+					<select class="selector" name="estado" aria-label="Estado">
+						<option value="">En casa y prestados</option>
+						<option value="casa" selected={filtros.estado === 'casa'}>Solo en casa</option>
+						<option value="prestado" selected={filtros.estado === 'prestado'}>Solo prestados</option>
+					</select>
+					<select class="selector" name="orden" aria-label="Orden">
+						<option value="autor">Por autor</option>
+						<option value="titulo" selected={filtros.orden === 'titulo'}>Por título</option>
+						<option value="anio" selected={filtros.orden === 'anio'}>Por año</option>
+					</select>
+					<select class="selector" name="color" aria-label="Color de los lomos">
+						<option value="">Color por década</option>
+						<option value="pais" selected={color === 'pais'}>Color por país</option>
+						<option value="tela" selected={color === 'tela'}>Color de tela</option>
+					</select>
+					{filtros.decada !== undefined && <input type="hidden" name="decada" value={filtros.decada}>}
+					<div class="conmutador" role="group" aria-label="Vista">
+						<button name="modo" value="estante" aria-pressed={String(modo === 'estante')}><Icono nombre="estante" /><span>Estante</span></button>
+						<button name="modo" value="lista" aria-pressed={String(modo === 'lista')}><Icono nombre="lista" /><span>Lista</span></button>
+					</div>
+					<button class="boton boton--chico buscador__enviar" type="submit">Buscar</button>
+				</div>
+			</div>
+		</form>
+
+		<p class="recuento" aria-live="polite">
+			<span><b class="cifra" data-recuento>{lista.length}</b> {lista.length === 1 ? 'libro' : 'libros'}</span>
+			{filtros.q && <span class="ficha-filtro">«{filtros.q}»<a href={con({ q: undefined })} aria-label="Quitar la búsqueda">×</a></span>}
+			{filtros.pais && <span class="ficha-filtro">{filtros.pais}<a href={con({ pais: undefined })} aria-label="Quitar el país">×</a></span>}
+			{filtros.decada !== undefined && <span class="ficha-filtro">{DECADAS[filtros.decada]}<a href={con({ decada: undefined })} aria-label="Quitar la década">×</a></span>}
+			{filtros.estado && <span class="ficha-filtro">{filtros.estado === 'prestado' ? 'Prestados' : 'En casa'}<a href={con({ estado: undefined })} aria-label="Quitar el estado">×</a></span>}
+		</p>
+
+		{lista.length === 0 && (
+			<div class="caja caja--vacia" data-vacio>
+				<p class="caja__titulo">No hay libros con esa búsqueda</p>
+				<p class="caja__nota">Probá con el apellido del autor o con una palabra del título. <a href="/vbiblioteca">Ver todos</a></p>
+			</div>
+		)}
+
+		{modo === 'estante' ? (
+			<div class="estante" data-resultados>
+				{lista.map((l) => <div class="hueco" data-buscar={buscable(l.titulo, l.autor, l.editorial)}><Lomo libro={l} modo={color} /></div>)}
+			</div>
+		) : (
+			<div data-resultados>
+				<table class="tabla-libros">
+					<thead><tr><th>Título</th><th>Autor</th><th>Editorial</th><th>Año</th><th>País</th><th>Estado</th></tr></thead>
+					<tbody>
+						{lista.map((l) => (
+							<tr data-buscar={buscable(l.titulo, l.autor, l.editorial)}>
+								<td class={`col-titulo ${claseColor(l, color)}`}><i /><a href={`/vbiblioteca/${l.id}`}>{l.titulo}</a></td>
+								<td>{l.autor}</td><td>{l.editorial}</td><td class="col-anio">{l.anio ?? ''}</td><td>{l.pais}</td>
+								<td>{l.prestado ? <span class="estado estado--prestado">Prestado</span> : <span class="estado estado--casa">En casa</span>}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+				<ul class="lista-tarjetas">
+					{lista.map((l) => (
+						<li class={`libro-renglon ${claseColor(l, color)}`} data-buscar={buscable(l.titulo, l.autor, l.editorial)}>
+							<i /><a href={`/vbiblioteca/${l.id}`}><b>{l.titulo}</b><small>{l.autor}{l.anio && ` · ${l.anio}`} {l.prestado ? <span class="estado estado--prestado">Prestado</span> : <span class="estado estado--casa">En casa</span>}</small></a>
+						</li>
+					))}
+				</ul>
+			</div>
+		)}
+	</main>
+</Base>
+
+<script>
+	// Mejora sin la que la página anda igual (el formulario es GET): filtra al escribir, sin esperar al servidor,
+	// y cambia la vista al tocar un filtro.
+	import { iniciarBuscador } from '../../scripts/biblioteca.ts';
+	iniciarBuscador();
+</script>

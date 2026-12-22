@@ -1,0 +1,49 @@
+---
+import Panel from '../../layouts/Panel.astro';
+import { llavesDe } from '../../lib/acceso/llaves.ts';
+import { usuarioPorId } from '../../lib/acceso/usuarios.ts';
+import { codigosSinUsar } from '../../lib/acceso/respaldo.ts';
+import { puede } from '../../lib/acceso/web.ts';
+import { libros, obras } from '../../lib/contenido.ts';
+import { db } from '../../lib/db.ts';
+
+const u = Astro.locals.usuario!;
+const fila = usuarioPorId(u.id)!;
+const llaves = llavesDe(u.id).length;
+const conRespaldo = !!fila.hash_clave && !!fila.totp_cifrado;
+const todos = libros();
+const prestados = todos.filter((l) => l.prestado).length;
+const personas = (db().prepare('SELECT COUNT(*) AS n FROM usuarios WHERE activo = 1').get() as { n: number }).n;
+const sinAnotar = (db().prepare("SELECT COUNT(*) AS n FROM prestamos WHERE hasta IS NULL AND a_quien = ''").get() as { n: number }).n;
+const bienvenida = Astro.url.searchParams.has('bienvenida');
+const dia = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+---
+<Panel titulo="Resumen" seccion="resumen">
+	<div class="panel__cabeza">
+		<div><p class="volanta">{dia}</p><h1 class="titulo-pagina">Hola, <em>{u.nombre.split(' ')[0]}</em></h1></div>
+		<a class="boton boton--secundario" href="/">Ver el sitio</a>
+	</div>
+
+	{bienvenida && <div class="aviso" role="status"><b>Ya tenés acceso</b>Tu usuario es «{u.usuario}». Desde acá vas a poder {u.rol === 'admin' ? 'administrar todo el sitio' : 'cargar libros y anotar préstamos'}.</div>}
+	{llaves + (conRespaldo ? 1 : 0) < 2 && (
+		<div class="aviso aviso--alerta" role="status">
+			<b>Tenés una sola forma de entrar</b>
+			Si perdés {llaves ? 'ese dispositivo' : 'el celular'}, te quedás afuera. Agregá otra llave o configurá el respaldo con contraseña y código.
+			<a href="/panel/seguridad">Ir a Seguridad</a>
+		</div>
+	)}
+	{conRespaldo && codigosSinUsar(u.id) <= 2 && <div class="aviso aviso--alerta"><b>Te quedan pocos códigos de recuperación</b><a href="/panel/seguridad">Generá códigos nuevos</a></div>}
+
+	<div class="cifras">
+		<div class="cifra-tarjeta"><b>{todos.length}</b><span>libros</span></div>
+		<div class="cifra-tarjeta"><b>{prestados}</b><span>prestados</span></div>
+		<div class="cifra-tarjeta"><b>{obras().length}</b><span>escritos y presentaciones</span></div>
+		<div class="cifra-tarjeta"><b>{personas}</b><span>{personas === 1 ? 'persona con acceso' : 'personas con acceso'}</span></div>
+	</div>
+
+	<section class="caja">
+		<h2 class="caja__titulo">Lo que viene</h2>
+		<p class="caja__nota">Esta es la primera versión del panel: el acceso, las invitaciones y la seguridad. La carga de libros, los préstamos y la edición de los textos, el CV y los escritos llegan en la próxima.</p>
+		{puede(u, 'verPrestamos') && sinAnotar > 0 && <p class="caja__nota">Hay {sinAnotar} libros marcados como prestados en el sitio anterior sin anotar a quién. Vas a poder completarlos desde la sección Biblioteca.</p>}
+	</section>
+</Panel>

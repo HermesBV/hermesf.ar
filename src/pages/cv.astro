@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import { ajuste, contacto, cv } from '../lib/contenido.ts';
+import { markdownEnLinea } from '../lib/markdown.ts';
+import { slugDe } from '../lib/texto.ts';
+
+const secciones = cv();
+const c = contacto();
+---
+<Base titulo="CV · Hermes Fernández" seccion="cv" descripcion="Currículum de Hermes Fernández: experiencia, formación, eventos académicos, habilidades e idiomas.">
+	<main class="envoltura cv">
+		<header class="cabeza-pagina">
+			<p class="volanta">Currículum</p>
+			<h1 class="titulo-pagina">Hermes <em>Fernández</em></h1>
+			<p class="bajada">{ajuste('volanta')} · {ajuste('ciudad')}</p>
+			<p class="cv__contacto">
+				{c.correo && <a href={`mailto:${c.correo}`}>{c.correo}</a>}
+				{c.linkedin && <a href={c.linkedin} rel="me noopener">LinkedIn</a>}
+				{c.github && <a href={c.github} rel="me noopener">GitHub</a>}
+			</p>
+		</header>
+		<div class="cv__cuerpo">
+			<nav class="cv__indice" aria-label="Secciones del CV">
+				<p class="volanta">Contenido</p>
+				<ol>{secciones.map((s) => <li><a href={`#${slugDe(s.titulo)}`}>{s.titulo}</a></li>)}</ol>
+			</nav>
+			<div class="cv__secciones">
+				{secciones.map((s) => (
+					<section class="cv__seccion" id={slugDe(s.titulo)}>
+						<h2 class="titulo-seccion">{s.titulo}</h2>
+						<ul class="cv__entradas">
+							{s.entradas.map((e) => (
+								<li class="cv__entrada">
+									{e.periodo && <span class="cv__periodo">{e.periodo}</span>}
+									<div>
+										{e.titulo && <h3 class="cv__titulo">{e.titulo}</h3>}
+										{e.lugar && <p class="cv__lugar">{e.lugar}</p>}
+										{e.detalle_md && <p class="cv__detalle" set:html={markdownEnLinea(e.detalle_md)} />}
+									</div>
+								</li>
+							))}
+						</ul>
+					</section>
+				))}
+			</div>
+		</div>
+	</main>
+</Base>

@@ -33,8 +33,19 @@ desktop.ini
 # Office temporary files
 ~$*
 
-# Library source data and helper scripts.
+# Library source data and helper scripts (sitio Quarto, en legado/).
 # The public site only needs the generated CSV.
-/bds/*
-!/bds/
-!/bds/Biblioteca.csv
+/legado/bds/*
+!/legado/bds/
+!/legado/bds/Biblioteca.csv
+
+# v2: dependencias, compilado y datos locales (la base y los archivos nunca van a git)
+node_modules/
+/dist/
+/.astro/
+/datos/
+/test-results/
+/playwright-report/
+*.db
+*.db-wal
+*.db-shm

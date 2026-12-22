@@ -1,0 +1,49 @@
+---
+import Panel from '../../layouts/Panel.astro';
+import Icono from '../../components/Icono.astro';
+import { reautenticarConClave } from '../../lib/acceso/flujos.ts';
+import { llavesDe } from '../../lib/acceso/llaves.ts';
+import { marcarReautenticada } from '../../lib/acceso/sesiones.ts';
+import { usuarioPorId } from '../../lib/acceso/usuarios.ts';
+import { noPermitido, origenDe, tokenValido, volverSeguro } from '../../lib/acceso/web.ts';
+
+const u = Astro.locals.usuario!;
+const volver = volverSeguro(Astro.url.searchParams.get('volver'));
+const tieneLlaves = llavesDe(u.id).length > 0;
+const fila = usuarioPorId(u.id)!;
+const tieneRespaldo = !!fila.hash_clave && !!fila.totp_cifrado;
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await Astro.request.formData();
+	if (!tokenValido(Astro.locals.sesion, f.get('_token'))) return noPermitido();
+	const r = await reautenticarConClave(u, f.get('clave'), f.get('codigo'), origenDe(Astro.locals));
+	if (r.ok) {
+		marcarReautenticada(Astro.locals.sesion!.hash);
+		return Astro.redirect(volver, 303);
+	}
+	error = r.error;
+}
+---
+<Panel titulo="Confirmá que sos vos" seccion="">
+	<div class="acceso acceso--panel">
+		<div class="acceso__tarjeta" data-zona-acceso>
+			<h1 class="titulo-seccion">Confirmá que sos vos</h1>
+			<p class="acceso__texto">Lo que vas a hacer es delicado. Usá tu llave otra vez (vale por 10 minutos).</p>
+			<p class="aviso aviso--alerta" role="alert" data-aviso hidden={!error}>{error}</p>
+			{tieneLlaves && <button class="boton boton--grande boton--ancho" type="button" data-reautenticar-llave data-solo-llaves data-volver={volver}><Icono nombre="huella" />Usar mi llave</button>}
+			{tieneRespaldo && (
+				<details data-respaldo open={!tieneLlaves || !!error}>
+					<summary>Con contraseña y código</summary>
+					<form method="post" class="acceso__form">
+						<input type="hidden" name="_token" value={Astro.locals.sesion!.tokenFormularios}>
+						<label class="campo"><span>Contraseña</span><input class="entrada" name="clave" type="password" autocomplete="current-password" required maxlength="200"></label>
+						<label class="campo"><span>Código</span><input class="entrada entrada--codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="14" required placeholder="000000"></label>
+						<button class="boton boton--secundario boton--ancho" type="submit">Confirmar</button>
+					</form>
+				</details>
+			)}
+			<a class="enlace-volver" href="/panel"><Icono nombre="atras" />Volver al panel</a>
+		</div>
+	</div>
+</Panel>

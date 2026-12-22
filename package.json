@@ -1,0 +1,39 @@
+{
+	"name": "hermesfar",
+	"version": "2.0.0",
+	"private": true,
+	"type": "module",
+	"description": "La web personal de Hermes Fernández, con la vBiblioteca y su panel",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+		"build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+		"start": "node ./dist/server/entry.mjs",
+		"test": "vitest run",
+		"test:todo": "npm run build && vitest run",
+		"importar": "node scripts/importar-legado.ts",
+		"admin:invitar": "node scripts/invitar-admin.ts"
+	},
+	"dependencies": {
+		"@astrojs/node": "11.1.15",
+		"@node-rs/argon2": "2.2.2",
+		"@simplewebauthn/browser": "14.0.0",
+		"@simplewebauthn/server": "14.1.0",
+		"astro": "7.4.14",
+		"better-sqlite3": "13.2.0",
+		"marked": "18.4.0",
+		"otpauth": "9.6.0",
+		"qrcode": "1.5.4",
+		"sanitize-html": "2.18.2",
+		"sharp": "0.35.6"
+	},
+	"devDependencies": {
+		"@types/better-sqlite3": "9.6.0",
+		"@types/qrcode": "1.5.6",
+		"@types/sanitize-html": "2.16.2",
+		"typescript": "7.0.2",
+		"vitest": "5.1.2"
+	}
+}

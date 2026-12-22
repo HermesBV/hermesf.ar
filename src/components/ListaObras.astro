@@ -1,0 +1,20 @@
+---
+import { urlObra, type Obra } from '../lib/contenido.ts';
+import { fechaObra } from '../lib/texto.ts';
+
+interface Props { lista: Obra[] }
+const { lista } = Astro.props;
+const tipoDe = (o: Obra): string => (o.numero ? `${o.serie} N° ${o.numero}` : o.lugar);
+---
+<ul class="escritos">
+	{lista.map((o) => (
+		<li class="escrito">
+			<span class="escrito__fecha">{fechaObra(o.fecha)}</span>
+			<h3 class="escrito__titulo">{o.titulo}{tipoDe(o) && <span class="escrito__tipo">{tipoDe(o)}</span>}</h3>
+			<span class="escrito__acciones">
+				{o.minutos_lectura && <span class="lectura">{o.minutos_lectura} min</span>}
+				{urlObra(o) && <a class="escrito__pdf" href={urlObra(o)!} aria-label={`${o.extension?.toUpperCase()} de «${o.titulo}»`}>{o.extension?.toUpperCase()}</a>}
+			</span>
+		</li>
+	))}
+</ul>

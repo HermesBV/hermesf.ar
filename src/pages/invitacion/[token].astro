@@ -1,0 +1,111 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icono from '../../components/Icono.astro';
+import { LINK_INVALIDO, empezarInvitacionConClave, terminarInvitacionConClave } from '../../lib/acceso/flujos.ts';
+import { invitacionVigente } from '../../lib/acceso/invitaciones.ts';
+import { registrar } from '../../lib/acceso/registro.ts';
+import { abrirSesion, origenDe } from '../../lib/acceso/web.ts';
+import { CLAVE_MINIMA } from '../../lib/acceso/respaldo.ts';
+import { fechaCorta } from '../../lib/texto.ts';
+
+const token = Astro.params.token || '';
+const origen = origenDe(Astro.locals);
+let error = '';
+let nombre = '';
+let alta: { paso: string; qrSvg: string; secretoLegible: string } | null = null;
+let cuentaNueva: { usuario: string; nombre: string; codigos: string[] } | null = null;
+
+if (Astro.request.method === 'POST') {
+	const f = await Astro.request.formData();
+	nombre = String(f.get('nombre') || '');
+	if (f.get('accion') === 'clave') {
+		const r = await empezarInvitacionConClave(token, f.get('nombre'), f.get('clave'), origen);
+		if (r.ok) alta = r.valor; else error = r.error;
+	} else if (f.get('accion') === 'confirmar') {
+		const r = await terminarInvitacionConClave(f.get('paso'), f.get('codigo'), origen);
+		if (r.ok) {
+			abrirSesion(Astro, r.valor.usuario);
+			cuentaNueva = { usuario: r.valor.usuario.usuario, nombre: r.valor.usuario.nombre, codigos: r.valor.codigos };
+		} else {
+			// Con el código mal, el mismo QR (armado en el servidor desde el secreto guardado) y un paso nuevo.
+			error = r.error;
+			alta = r.reintento ?? null;
+		}
+	}
+}
+
+const invitacion = cuentaNueva ? null : invitacionVigente(token);
+if (!invitacion && !cuentaNueva && Astro.request.method === 'GET') registrar({ evento: 'invitacion-invalida', resultado: 'fallo', origen });
+const queHace = invitacion?.rol === 'admin'
+	? { titulo: 'Administrador del sitio', texto: 'Vas a poder cambiar todo: la biblioteca, los textos, los escritos y quién entra.' }
+	: { titulo: 'Editor de la vBiblioteca', texto: 'Vas a poder cargar y editar libros y anotar préstamos. Lo demás del sitio no cambia.' };
+---
+<Base titulo="Invitación · hermesf.ar" privada>
+	<main class="envoltura acceso invitacion">
+		<div class="acceso__tarjeta" data-zona-acceso>
+			<span class="marca__sello acceso__sello">hf</span>
+
+			{cuentaNueva ? (
+				<>
+					<h1 class="titulo-seccion">Listo, {cuentaNueva.nombre.split(' ')[0]}</h1>
+					<p class="acceso__texto">Tu usuario es <strong>{cuentaNueva.usuario}</strong>. Lo vas a escribir para entrar con tu contraseña.</p>
+					<div class="aviso aviso--alerta codigos">
+						<b>Tus códigos de recuperación</b>
+						<span>Sirven para entrar sin el celular, una vez cada uno. Imprimilos o guardalos en un lugar seguro: no se vuelven a mostrar.</span>
+						<pre id="codigos" class="codigos__lista">{cuentaNueva.codigos.join('\n')}</pre>
+						<button class="boton boton--secundario boton--chico" type="button" data-copiar="codigos"><Icono nombre="copiar" />Copiar los códigos</button>
+					</div>
+					<a class="boton boton--ancho" href="/panel?bienvenida=1">Ir al panel</a>
+				</>
+			) : !invitacion ? (
+				<>
+					<h1 class="titulo-seccion">Este link ya no sirve</h1>
+					<p class="acceso__texto">{LINK_INVALIDO}</p>
+					<a class="boton boton--secundario boton--ancho" href="/">Ir al inicio</a>
+				</>
+			) : alta ? (
+				<form method="post" class="acceso__form">
+					<h1 class="titulo-seccion">Último paso: el código</h1>
+					<p class="aviso aviso--alerta" role="alert" hidden={!error}>{error}</p>
+					<p class="acceso__ayuda">Abrí una app de códigos (Google Authenticator, Aegis, 1Password…) y escaneá este QR. Si no podés escanearlo, cargá el secreto a mano.</p>
+					<div class="qr" set:html={alta.qrSvg} />
+					<p class="secreto"><code>{alta.secretoLegible}</code></p>
+					<input type="hidden" name="accion" value="confirmar">
+					<input type="hidden" name="paso" value={alta.paso}>
+					<label class="campo"><span>El código de 6 números que muestra la app</span>
+						<input class="entrada entrada--codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus placeholder="000000">
+					</label>
+					<button class="boton boton--ancho" type="submit">Crear mi cuenta</button>
+				</form>
+			) : (
+				<>
+					<h1 class="titulo-seccion">Hermes te invitó</h1>
+					<div class="invitacion__rol"><Icono nombre={invitacion.rol === 'admin' ? 'escudo' : 'libro'} /><b>{queHace.titulo}</b><span>{queHace.texto}</span></div>
+					<p class="aviso aviso--alerta" role="alert" data-aviso hidden={!error}>{error}</p>
+					<label class="campo"><span>¿Cómo te llamás?</span>
+						<input class="entrada" id="nombre" name="nombre" form="con-clave" value={nombre} autocomplete="name" required maxlength="80">
+						<small>Así te ve Hermes en el panel y en el registro de accesos.</small>
+					</label>
+					<button class="boton boton--grande boton--ancho" type="button" data-crear-llave data-solo-llaves data-token={token}><Icono nombre="huella" />Crear mi llave de acceso</button>
+					<details data-respaldo open={!!error && !!nombre}>
+						<summary>Mi dispositivo no tiene llaves de acceso</summary>
+						<form method="post" id="con-clave" class="acceso__form">
+							<p class="acceso__ayuda">Elegí una contraseña de {CLAVE_MINIMA} caracteres o más (una frase de varias palabras es lo mejor). Después vas a cargar un código en una app del celular.</p>
+							<input type="hidden" name="accion" value="clave">
+							<label class="campo"><span>Contraseña</span>
+								<input class="entrada" name="clave" type="password" autocomplete="new-password" required minlength={CLAVE_MINIMA} maxlength="200">
+							</label>
+							<button class="boton boton--secundario boton--ancho" type="submit">Seguir</button>
+						</form>
+					</details>
+					<p class="acceso__pie">Este link es de un solo uso y vence el {fechaCorta(invitacion.vence_en)}. No lo compartas.</p>
+				</>
+			)}
+		</div>
+	</main>
+</Base>
+
+<script>
+	import { iniciarAcceso } from '../../scripts/acceso.ts';
+	iniciarAcceso();
+</script>

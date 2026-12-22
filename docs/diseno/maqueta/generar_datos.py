@@ -16,7 +16,7 @@ from pathlib import Path
 raiz = Path(__file__).resolve().parents[3]
 salida = Path(__file__).resolve().parent / "js" / "datos.js"
 
-with open(raiz / "bds" / "Biblioteca.csv", encoding="utf-8-sig", newline="") as archivo:
+with open(raiz / "legado" / "bds" / "Biblioteca.csv", encoding="utf-8-sig", newline="") as archivo:
     filas = list(csv.DictReader(archivo))
 
 # A quién se prestó: inventado, para la vista privada.

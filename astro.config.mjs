@@ -1,0 +1,25 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import node from '@astrojs/node';
+
+// Todo se arma en el servidor desde SQLite: el contenido cambia cuando Hermes guarda, así que no se prerenderiza nada.
+// La caché de las páginas vive en memoria y se vacía en cada escritura (src/lib/cache.ts).
+export default defineConfig({
+	output: 'server',
+	adapter: node({ mode: 'standalone' }),
+	site: process.env.HERMESFAR_ORIGEN || 'http://localhost:4321',
+	trailingSlash: 'never',
+	security: {
+		// Rechaza los POST, PUT, PATCH y DELETE de formularios que vienen de otro origen.
+		checkOrigin: true,
+	},
+	build: {
+		// Sin estilos en línea: la CSP permite solo hojas propias.
+		inlineStylesheets: 'never',
+	},
+	vite: {
+		build: { assetsInlineLimit: 0 },
+		ssr: { external: ['better-sqlite3', '@node-rs/argon2', 'sharp'] },
+	},
+	devToolbar: { enabled: false },
+});

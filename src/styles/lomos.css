@@ -1,0 +1,73 @@
+/* Los lomos: color, ancho y alto en clases (la CSP no admite `style` en línea). Ver src/lib/lomos.ts. */
+
+.c-d0 { --color-lomo: var(--decada-0); }
+.c-d1 { --color-lomo: var(--decada-1); }
+.c-d2 { --color-lomo: var(--decada-2); }
+.c-d3 { --color-lomo: var(--decada-3); }
+.c-d4 { --color-lomo: var(--decada-4); }
+.c-d5 { --color-lomo: var(--decada-5); }
+.c-d6 { --color-lomo: var(--decada-6); }
+.c-d7 { --color-lomo: var(--decada-7); }
+.c-d8 { --color-lomo: var(--decada-8); }
+
+.c-p1 { --color-lomo: var(--pais-1); }
+.c-p2 { --color-lomo: var(--pais-2); }
+.c-p3 { --color-lomo: var(--pais-3); }
+.c-p4 { --color-lomo: var(--pais-4); }
+.c-p5 { --color-lomo: var(--pais-5); }
+.c-p6 { --color-lomo: var(--pais-6); }
+
+.c-t1 { --color-lomo: var(--lomo-1); }
+.c-t2 { --color-lomo: var(--lomo-2); }
+.c-t3 { --color-lomo: var(--lomo-3); }
+.c-t4 { --color-lomo: var(--lomo-4); }
+.c-t5 { --color-lomo: var(--lomo-5); }
+.c-t6 { --color-lomo: var(--lomo-6); }
+.c-t7 { --color-lomo: var(--lomo-7); }
+.c-t8 { --color-lomo: var(--lomo-8); }
+.c-t9 { --color-lomo: var(--lomo-9); }
+.c-t10 { --color-lomo: var(--lomo-10); }
+.c-marca { --color-lomo: var(--marca-vivo); }
+
+.lomo.w0 { --ancho: 26px; }
+.lomo.w1 { --ancho: 29px; }
+.lomo.w2 { --ancho: 32px; }
+.lomo.w3 { --ancho: 35px; }
+.lomo.w4 { --ancho: 39px; }
+.lomo.w5 { --ancho: 42px; }
+.lomo.w6 { --ancho: 46px; }
+.lomo.w7 { --ancho: 50px; }
+
+.lomo.h0 { --alto: 150px; }
+.lomo.h1 { --alto: 159px; }
+.lomo.h2 { --alto: 168px; }
+.lomo.h3 { --alto: 177px; }
+.lomo.h4 { --alto: 186px; }
+.lomo.h5 { --alto: 195px; }
+
+@media (max-width: 640px) {
+	.estante .lomo { --alto: 140px; }
+}
+
+/* Barras del histograma: el alto en pasos de 5 % */
+.barra-0 { height: 4%; }
+.barra-1 { height: 5%; }
+.barra-2 { height: 10%; }
+.barra-3 { height: 15%; }
+.barra-4 { height: 20%; }
+.barra-5 { height: 25%; }
+.barra-6 { height: 30%; }
+.barra-7 { height: 35%; }
+.barra-8 { height: 40%; }
+.barra-9 { height: 45%; }
+.barra-10 { height: 50%; }
+.barra-11 { height: 55%; }
+.barra-12 { height: 60%; }
+.barra-13 { height: 65%; }
+.barra-14 { height: 70%; }
+.barra-15 { height: 75%; }
+.barra-16 { height: 80%; }
+.barra-17 { height: 85%; }
+.barra-18 { height: 90%; }
+.barra-19 { height: 95%; }
+.barra-20 { height: 100%; }
