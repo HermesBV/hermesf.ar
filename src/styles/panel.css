@@ -1,0 +1,72 @@
+/* El panel de la biblioteca y del contenido: lo que se suma a los componentes de la maqueta. */
+
+.titulo-pagina--medio { font-size: var(--texto-xl); }
+.formulario .campo { align-content: start; }
+.columna { display: grid; gap: var(--esp-5); align-content: start; min-width: 0; }
+.entrada--area { min-height: 0; padding: var(--esp-3) var(--esp-4); line-height: 1.5; resize: vertical; }
+.entrada--falta { border-color: var(--acento); background: var(--acento-suave); }
+.entrada--falta::placeholder { color: var(--acento); }
+.casilla { display: flex; gap: var(--esp-2); align-items: center; font-size: var(--texto-s); color: var(--tinta-2); }
+.casilla input { width: 18px; height: 18px; accent-color: var(--marca); }
+.fila-en-linea { display: flex; gap: var(--esp-3); align-items: center; flex-wrap: wrap; }
+.fila-en-linea .campo { flex: 1 1 240px; }
+.acciones-chicas { display: flex; gap: var(--esp-1); align-items: center; }
+.acciones-chicas .boton-icono { width: 32px; height: 32px; }
+.acciones-chicas .boton-icono svg { width: 16px; height: 16px; }
+.caja__titulo.entrada--sutil { font-family: var(--fuente-titulo); font-size: var(--texto-l); font-weight: 500; }
+.renglon b a { text-decoration: none; }
+.renglon b a:hover { text-decoration: underline; }
+.lomo-mini { width: 8px; height: 30px; border-radius: 2px; background: var(--color-lomo); flex: none; }
+.caja > summary, details.caja > summary { cursor: pointer; display: flex; align-items: center; gap: var(--esp-2); }
+.caja > summary svg { width: 18px; height: 18px; }
+
+/* Buscador del panel */
+.buscador-panel { display: flex; gap: var(--esp-3); flex-wrap: wrap; }
+.buscador-panel .buscador__caja { flex: 1 1 260px; }
+
+/* Préstamos */
+.prestamo { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) auto; gap: var(--esp-4); align-items: end; padding: var(--esp-3) 0; border-bottom: 1px solid var(--linea-suave); }
+.prestamo:last-child { border-bottom: 0; }
+.prestamo__libro { display: grid; font-size: var(--texto-s); align-self: center; }
+.prestamo__libro b { font-size: var(--texto-m); }
+.prestamo__libro small { color: var(--tinta-3); }
+.prestamo__form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: var(--esp-2); align-items: end; }
+.prestamo__form .entrada { min-height: 38px; }
+
+/* CV */
+.entrada-cv { display: flex; gap: var(--esp-3); align-items: start; padding: var(--esp-2) 0; border-bottom: 1px solid var(--linea-suave); }
+.entrada-cv details { flex: 1; min-width: 0; }
+.entrada-cv summary { cursor: pointer; display: grid; list-style: none; padding: var(--esp-1) 0; }
+.entrada-cv summary::-webkit-details-marker { display: none; }
+.entrada-cv summary small { color: var(--tinta-3); }
+.entrada-cv .formulario { margin-top: var(--esp-3); }
+
+/* Editor */
+.editor-form { display: grid; gap: var(--esp-4); }
+textarea.editor__fuente { width: 100%; border: 0; border-right: 1px solid var(--linea); outline: none; }
+textarea.editor__fuente:focus { box-shadow: inset 0 0 0 2px var(--marca-suave); }
+.editor__vista .prosa h2, .editor__vista .prosa h3 { font-family: var(--fuente-titulo); font-weight: 450; }
+.editor__vista .prosa img, .prosa img { border-radius: var(--radio-m); }
+
+/* Subidas */
+.soltar input[type="file"] { font-size: var(--texto-s); max-width: 100%; }
+.foto-actual img { width: 160px; height: 160px; border-radius: 50%; object-fit: cover; }
+.galeria { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--esp-4); }
+.galeria li { display: grid; gap: var(--esp-2); min-width: 0; }
+.galeria img { width: 100%; height: 140px; object-fit: cover; border-radius: var(--radio-m); border: 1px solid var(--linea); }
+.galeria small { color: var(--tinta-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Atajos del resumen */
+.atajos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--esp-3); }
+.atajos .tarjeta { display: flex; gap: var(--esp-3); align-items: center; padding: var(--esp-4); font-weight: 600; font-size: var(--texto-s); }
+.atajos .tarjeta svg { width: 20px; height: 20px; color: var(--marca); flex: none; }
+
+/* Pestañas del teléfono: con muchas secciones, se deslizan */
+@media (max-width: 900px) {
+	.panel__pestanas--deslizables { display: flex; overflow-x: auto; scrollbar-width: none; }
+	.panel__pestanas--deslizables a { flex: 1 0 72px; }
+	.prestamo { grid-template-columns: minmax(0, 1fr); gap: var(--esp-2); }
+	.prestamo__form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+	.prestamo__form .boton { grid-column: span 2; justify-self: start; }
+	textarea.editor__fuente { border-right: 0; }
+}

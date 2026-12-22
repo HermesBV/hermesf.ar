@@ -1,0 +1,17 @@
+---
+/** Los campos de un libro, para cargarlo o editarlo. Sugiere autores, editoriales y países que ya están. */
+import { sugerencias, type DatosLibro } from '../../lib/biblioteca.ts';
+
+interface Props { libro?: Partial<DatosLibro>; conPrestamo?: boolean; conNotas?: boolean }
+const { libro = {}, conPrestamo = false, conNotas = false } = Astro.props;
+---
+<label class="campo"><span>Título</span><input class="entrada" name="titulo" required maxlength="300" value={libro.titulo ?? ''}></label>
+<label class="campo campo--mitad"><span>Autor</span><input class="entrada" name="autor" maxlength="300" list="autores" value={libro.autor ?? ''}><small>Apellido, inicial. Si son varios, separados con «;».</small></label>
+<label class="campo campo--mitad"><span>Editorial</span><input class="entrada" name="editorial" maxlength="200" list="editoriales" value={libro.editorial ?? ''}></label>
+<label class="campo campo--tercio"><span>Año</span><input class="entrada" name="anio" inputmode="numeric" pattern="\d{4}" maxlength="4" value={libro.anio ?? ''}></label>
+<label class="campo campo--tercio"><span>País</span><input class="entrada" name="pais" maxlength="80" list="paises" value={libro.pais ?? ''}></label>
+{conPrestamo && <label class="campo campo--tercio"><span>Prestado a</span><input class="entrada" name="prestado_a" maxlength="120" placeholder="Nadie"></label>}
+{conNotas && <label class="campo"><span>Notas (solo se ven en el panel)</span><textarea class="entrada entrada--area" name="notas" rows="3" maxlength="2000">{libro.notas ?? ''}</textarea></label>}
+<datalist id="autores">{sugerencias('autor').map((v) => <option value={v} />)}</datalist>
+<datalist id="editoriales">{sugerencias('editorial').map((v) => <option value={v} />)}</datalist>
+<datalist id="paises">{sugerencias('pais', 80).map((v) => <option value={v} />)}</datalist>

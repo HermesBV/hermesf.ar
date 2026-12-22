@@ -1,0 +1,92 @@
+---
+import Panel from '../../../layouts/Panel.astro';
+import Icono from '../../../components/Icono.astro';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acceso/web.ts';
+import { MAX_MARKDOWN, PAGINAS, guardarPagina, paginaEditable, restaurarVersion, versiones } from '../../../lib/edicion.ts';
+import { markdown } from '../../../lib/markdown.ts';
+import { fechaHora } from '../../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'editarContenido')) return noPermitido();
+const slug = Astro.params.slug || '';
+if (!(slug in PAGINAS)) return new Response('Ese texto no existe.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const aqui = `/panel/contenido/${slug}`;
+let error = '';
+let borrador: { titulo: string; cuerpo: string } | null = null;
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarContenido');
+	if (f instanceof Response) return f;
+	if (f.get('accion') === 'guardar') {
+		const r = guardarPagina(slug, f.get('titulo'), f.get('cuerpo'), u.id);
+		if (r.ok) return despuesDe(aqui, 'Guardado y publicado.');
+		error = r.error;
+		borrador = { titulo: String(f.get('titulo') || ''), cuerpo: String(f.get('cuerpo') || '') };
+	} else if (f.get('accion') === 'restaurar') {
+		const r = restaurarVersion(slug, Number(f.get('version')), u.id);
+		if (r.ok) return despuesDe(aqui, 'Volviste a esa versión (y quedó guardada como la más nueva).');
+		error = r.error;
+	}
+}
+
+const p = paginaEditable(slug)!;
+const titulo = borrador?.titulo ?? p.titulo;
+const cuerpo = borrador?.cuerpo ?? p.cuerpo_md;
+const historial = versiones(slug);
+const token = Astro.locals.sesion!.tokenFormularios;
+const DONDE: Record<string, string> = { inicio: '/', escritos: '/escritos', presentaciones: '/presentaciones', vbiblioteca: '/vbiblioteca', cv: '/cv' };
+---
+<Panel titulo={PAGINAS[slug]} seccion="contenido">
+	<a class="enlace-volver" href="/panel/contenido"><Icono nombre="atras" />Textos del sitio</a>
+	<div class="panel__cabeza">
+		<div><p class="volanta">Editar texto</p><h1 class="titulo-pagina titulo-pagina--medio">{PAGINAS[slug]}</h1></div>
+		<a class="boton boton--secundario" href={DONDE[slug] || '/'}>Ver en el sitio</a>
+	</div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+
+	<form method="post" class="editor-form">
+		<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="guardar">
+		<label class="campo"><span>Título</span><input class="entrada" name="titulo" value={titulo} maxlength="200" required></label>
+		<section class="editor" data-editor data-vista-editor="fuente">
+			<div class="editor__barra" role="toolbar" aria-label="Formato">
+				<button type="button" data-formato="titulo" title="Subtítulo">T</button>
+				<button type="button" data-formato="negrita" title="Negrita"><b>B</b></button>
+				<button type="button" data-formato="cursiva" title="Cursiva"><i>I</i></button>
+				<span class="separador" />
+				<button type="button" data-formato="link" title="Link">Link</button>
+				<button type="button" data-formato="lista" title="Lista">Lista</button>
+				<button type="button" data-formato="cita" title="Cita">Cita</button>
+				<div class="conmutador" role="group" aria-label="Mostrar">
+					<button type="button" data-mostrar="fuente" aria-pressed="true">Markdown</button>
+					<button type="button" data-mostrar="vista" aria-pressed="false">Vista previa</button>
+				</div>
+			</div>
+			<label class="solo-lector" for="cuerpo">Texto en Markdown</label>
+			<textarea class="editor__fuente" id="cuerpo" name="cuerpo" maxlength={MAX_MARKDOWN} spellcheck="true" rows="16">{cuerpo}</textarea>
+			<div class="editor__vista"><span class="etiqueta-vista">Así se ve en el sitio</span><div class="prosa" data-vista-previa set:html={markdown(cuerpo)} /></div>
+			<div class="editor__pie">
+				<small>Guardado el {fechaHora(p.actualizado_en)} · {p.versiones} {p.versiones === 1 ? 'versión' : 'versiones'}. Para una imagen, subila en «Imágenes» y pegá su línea acá.</small>
+				<button class="boton boton--chico" type="submit">Guardar y publicar</button>
+			</div>
+		</section>
+	</form>
+
+	{historial.length > 1 && (
+		<section class="caja">
+			<h2 class="caja__titulo">Versiones</h2>
+			<ul class="renglones">
+				{historial.map((v, i) => (
+					<li class="renglon">
+						<span class="renglon__texto"><b>{fechaHora(v.guardada_en)}{i === 0 && ' · la actual'}</b><small>{v.quien || 'Importado del sitio anterior'} · {v.cuerpo_md.slice(0, 100)}{v.cuerpo_md.length > 100 && '…'}</small></span>
+						{i > 0 && (
+							<form method="post" data-confirmar="¿Volver a esta versión? La actual queda en el historial.">
+								<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="restaurar"><input type="hidden" name="version" value={v.id}>
+								<button class="boton boton--secundario boton--chico" type="submit">Volver a esta</button>
+							</form>
+						)}
+					</li>
+				))}
+			</ul>
+		</section>
+	)}
+</Panel>

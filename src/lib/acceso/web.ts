@@ -48,14 +48,29 @@ export const puede = (u: UsuarioActivo | null, accion: keyof typeof PERMISOS): b
 export const pideReautenticacion = (ctx: Contexto, volver: string): string | null =>
 	reautenticadaHacePoco(ctx.locals.sesion) ? null : `/panel/reautenticar?volver=${encodeURIComponent(volverSeguro(volver))}`;
 
+/**
+ * Abre el formulario de una acción del panel: exige el token de la sesión y el permiso. Devuelve el formulario, o la
+ * respuesta 403 que hay que devolver. El origen ya lo comprobó el middleware.
+ */
+export const formularioPanel = async (ctx: Contexto & { request: Request }, permiso?: keyof typeof PERMISOS): Promise<FormData | Response> => {
+	if (permiso && !puede(ctx.locals.usuario, permiso)) return noPermitido();
+	const f = await ctx.request.formData().catch(() => null);
+	if (!f || !tokenValido(ctx.locals.sesion, f.get('_token'))) return noPermitido();
+	return f;
+};
+
+/** Después de una acción que salió bien, volver a la página por GET (así recargar no la repite). */
+export const despuesDe = (ruta: string, aviso: string): Response =>
+	new Response(null, { status: 303, headers: { Location: `${ruta}${ruta.includes('?') ? '&' : '?'}aviso=${encodeURIComponent(aviso)}`, 'Cache-Control': 'no-store' } });
+
 export const noPermitido = (): Response =>
 	new Response('No tenés permiso para esto.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 
 /** Lee el cuerpo JSON de la API, con un tope de tamaño. */
-export const leerJson = async (request: Request): Promise<Record<string, unknown> | null> => {
+export const leerJson = async (request: Request, maximo = 20000): Promise<Record<string, unknown> | null> => {
 	try {
 		const texto = await request.text();
-		if (texto.length > 20000) return null;
+		if (texto.length > maximo) return null;
 		const v = JSON.parse(texto);
 		return v && typeof v === 'object' ? v : null;
 	} catch {

@@ -166,6 +166,102 @@ describe('lo público', () => {
 
 });
 
+const multipart = (datos: Record<string, string | Blob>, nombreArchivo = 'archivo.pdf') => {
+	const f = new FormData();
+	for (const [k, v] of Object.entries(datos)) typeof v === 'string' ? f.append(k, v) : f.append(k, v, nombreArchivo);
+	return { method: 'POST', body: f, headers: { Origin: BASE } };
+};
+
+describe('la biblioteca del panel, por rol', () => {
+	it('un visitante no llega a la biblioteca del panel', async () => {
+		expect((await pedir('/panel/biblioteca')).status).toBe(303);
+		expect((await pedir('/panel/biblioteca', formulario({ accion: 'crear', titulo: 'Intruso' }))).status).toBe(303);
+	});
+
+	it('un editor carga un libro y se ve en el estante en la próxima visita (la caché se vacía)', async () => {
+		await (await pedir('/vbiblioteca')).text(); // queda en la caché
+		const r = await pedir('/panel/biblioteca', { ...formulario({ _token: editor.token, accion: 'crear', titulo: 'Los condenados de la tierra', autor: 'Fanon, F.', anio: '1961', pais: 'Francia' }), como: editor });
+		expect(r.status).toBe(303);
+		expect(r.headers.get('location')).toMatch(/^\/panel\/biblioteca\?aviso=/);
+		const html = await (await pedir('/vbiblioteca')).text();
+		expect(html).toContain('Los condenados de la tierra');
+	});
+
+	it('un editor ve a quién se prestó, pero no puede importar el Excel', async () => {
+		expect(await (await pedir('/panel/prestamos', { como: editor })).text()).toContain('NombreSecretoDePrueba');
+		expect((await pedir('/panel/biblioteca/importar', { como: editor })).status).toBe(403);
+		const csv = new Blob(['Titulo,Autor\nIntruso,X\n'], { type: 'text/csv' });
+		expect((await pedir('/panel/biblioteca/importar', { ...multipart({ _token: editor.token, accion: 'comparar', planilla: csv }, 'b.csv'), como: editor })).status).toBe(403);
+	});
+
+	it('el admin importa un CSV: primero compara, después aplica', async () => {
+		const csv = new Blob(['Titulo,Autor,Editorial,Anio,Pais,Prestado\nRayuela,"Cortázar, J.",Alfaguara,1963,Argentina,Sí\nEl túnel,"Sabato, E.",Sur,1948,Argentina,No\n'], { type: 'text/csv' });
+		const vista = await (await pedir('/panel/biblioteca/importar', { ...multipart({ _token: admin.token, accion: 'comparar', planilla: csv }, 'b.csv'), como: admin })).text();
+		expect(vista).toContain('El túnel');
+		const paso = vista.match(/name="paso" value="([^"]+)"/)?.[1];
+		expect(paso).toBeTruthy();
+		expect((db().prepare("SELECT COUNT(*) AS n FROM libros WHERE titulo = 'El túnel'").get() as { n: number }).n).toBe(0);
+		const r = await pedir('/panel/biblioteca/importar', { ...formulario({ _token: admin.token, accion: 'aplicar', paso: paso! }), como: admin });
+		expect(r.status).toBe(303);
+		expect((db().prepare("SELECT COUNT(*) AS n FROM libros WHERE titulo = 'El túnel'").get() as { n: number }).n).toBe(1);
+		// El paso no sirve dos veces.
+		const otra = await pedir('/panel/biblioteca/importar', { ...formulario({ _token: admin.token, accion: 'aplicar', paso: paso! }), como: admin });
+		expect(await otra.text()).toMatch(/Subilo de nuevo/);
+	});
+});
+
+describe('la edición del contenido, solo para el admin', () => {
+	it('un editor no puede editar textos, ajustes, el CV, los escritos ni subir imágenes', async () => {
+		for (const ruta of ['/panel/contenido', '/panel/contenido/inicio', '/panel/cv', '/panel/escritos', '/panel/archivos']) {
+			expect((await pedir(ruta, { como: editor })).status, ruta).toBe(403);
+		}
+		const antes = (db().prepare("SELECT COUNT(*) AS n FROM paginas_versiones").get() as { n: number }).n;
+		expect((await pedir('/panel/contenido/inicio', { ...formulario({ _token: editor.token, accion: 'guardar', titulo: 'Hackeado', cuerpo: 'x' }), como: editor })).status).toBe(403);
+		expect((await pedir('/panel/contenido', { ...formulario({ _token: editor.token, accion: 'ajustes', correo: 'malo@ejemplo.com' }), como: editor })).status).toBe(403);
+		expect((db().prepare("SELECT COUNT(*) AS n FROM paginas_versiones").get() as { n: number }).n).toBe(antes);
+		const vista = await pedir('/api/privada/vista-previa', { method: 'POST', body: JSON.stringify({ markdown: '# x' }), headers: { Origin: BASE, 'Content-Type': 'application/json', 'X-Token': editor.token }, como: editor });
+		expect(vista.status).toBe(403);
+		// Tampoco puede marcar «Leyendo ahora» (cambia el inicio).
+		const id = (db().prepare('SELECT id FROM libros LIMIT 1').get() as { id: number }).id;
+		expect((await pedir(`/panel/biblioteca/${id}`, { ...formulario({ _token: editor.token, accion: 'leyendo' }), como: editor })).status).toBe(403);
+	});
+
+	it('el admin edita el texto del inicio y se ve al guardar', async () => {
+		await (await pedir('/')).text();
+		const r = await pedir('/panel/contenido/inicio', { ...formulario({ _token: admin.token, accion: 'guardar', titulo: 'Hermes Fernández', cuerpo: 'Texto **nuevo** del inicio, recién guardado.' }), como: admin });
+		expect(r.status).toBe(303);
+		expect(await (await pedir('/')).text()).toContain('<strong>nuevo</strong> del inicio, recién guardado.');
+	});
+
+	it('la vista previa devuelve el mismo Markdown saneado', async () => {
+		const r = await pedir('/api/privada/vista-previa', { method: 'POST', body: JSON.stringify({ markdown: 'Hola <script>alert(1)</script> **mundo**' }), headers: { Origin: BASE, 'Content-Type': 'application/json', 'X-Token': admin.token }, como: admin });
+		const { html } = await r.json();
+		expect(html).toContain('<strong>mundo</strong>');
+		expect(html).not.toContain('<script');
+	});
+
+	it('el admin sube un PDF y queda publicado con su dirección', async () => {
+		const pdf = new Blob(['%PDF-1.4\n% prueba\n'], { type: 'application/pdf' });
+		const r = await pedir('/panel/escritos', { ...multipart({ _token: admin.token, tipo: 'escrito', titulo: 'Un escrito de prueba', fecha: '2026-12', lugar: 'Pruebas', publicada: 'si', archivo: pdf }, 'prueba.pdf'), como: admin });
+		expect(r.status).toBe(303);
+		expect(await (await pedir('/escritos')).text()).toContain('Un escrito de prueba');
+		const archivo = await pedir('/escritos/un-escrito-de-prueba.pdf');
+		expect(archivo.status).toBe(200);
+		expect(archivo.headers.get('content-type')).toBe('application/pdf');
+		expect(archivo.headers.get('content-disposition')).toContain('prueba.pdf');
+	});
+
+	it('una imagen que en realidad es SVG o HTML se rechaza y no se guarda', async () => {
+		const antes = (db().prepare('SELECT COUNT(*) AS n FROM archivos').get() as { n: number }).n;
+		const svg = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'], { type: 'image/png' });
+		const html = await (await pedir('/panel/archivos', { ...multipart({ _token: admin.token, imagen: svg }, 'foto.png'), como: admin })).text();
+		expect(html).toMatch(/no permitido/);
+		const pdfComoFoto = new Blob(['%PDF-1.4\n'], { type: 'image/jpeg' });
+		expect(await (await pedir('/panel/contenido', { ...multipart({ _token: admin.token, accion: 'foto', foto: pdfComoFoto }, 'foto.jpg'), como: admin })).text()).toMatch(/una imagen/);
+		expect((db().prepare('SELECT COUNT(*) AS n FROM archivos').get() as { n: number }).n).toBe(antes);
+	});
+});
+
 describe('entrar y salir por HTTP, con contraseña y código', () => {
 	it('abre la sesión con una cookie HttpOnly, Secure y SameSite, y salir la borra', async () => {
 		const secreto = nuevoSecretoTotp();

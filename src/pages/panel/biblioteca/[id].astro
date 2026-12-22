@@ -1,0 +1,126 @@
+---
+import Panel from '../../../layouts/Panel.astro';
+import Icono from '../../../components/Icono.astro';
+import CamposLibro from '../../../components/panel/CamposLibro.astro';
+import { borrarLibro, devolver, editarLibro, editarPrestamo, historialPrestamos, hoy, libroPanel, marcarLeyendo, prestar, validarFecha, validarLibro } from '../../../lib/biblioteca.ts';
+import { ajuste } from '../../../lib/contenido.ts';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acceso/web.ts';
+import { fechaCorta } from '../../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'editarLibros')) return noPermitido();
+const id = /^\d{1,7}$/.test(Astro.params.id || '') ? Number(Astro.params.id) : 0;
+const aqui = `/panel/biblioteca/${id}`;
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarLibros');
+	if (f instanceof Response) return f;
+	const accion = f.get('accion');
+	if (accion === 'editar') {
+		const d = validarLibro(f);
+		if (d.ok && editarLibro(id, d.valor, u.id)) return despuesDe(aqui, 'Guardado.');
+		error = d.ok ? 'No se pudo guardar: el libro no está o fue borrado.' : d.error;
+	} else if (accion === 'prestar') {
+		const r = prestar(id, String(f.get('a_quien') || ''), validarFecha(f.get('desde')), String(f.get('nota') || ''), u.id);
+		if (r.ok) return despuesDe(aqui, 'Anotado el préstamo.');
+		error = r.error;
+	} else if (accion === 'editar-prestamo') {
+		if (editarPrestamo(Number(f.get('prestamo')), String(f.get('a_quien') || ''), validarFecha(f.get('desde')), String(f.get('nota') || ''))) return despuesDe(aqui, 'Guardado el préstamo.');
+		error = 'No se pudo guardar el préstamo.';
+	} else if (accion === 'volvio') {
+		if (devolver(Number(f.get('prestamo')), validarFecha(f.get('hasta')))) return despuesDe(aqui, 'Anotado: el libro volvió.');
+		error = 'Ese préstamo ya estaba cerrado.';
+	} else if (accion === 'leyendo') {
+		if (!puede(u, 'editarContenido')) return noPermitido();
+		marcarLeyendo(f.get('quitar') ? null : id);
+		return despuesDe(aqui, f.get('quitar') ? 'Ya no aparece en «Leyendo ahora».' : 'Ahora aparece en el inicio, en «Leyendo ahora».');
+	} else if (accion === 'borrar') {
+		if (borrarLibro(id, u.id)) return despuesDe('/panel/biblioteca?ver=borrados', 'Borrado. Si fue un error, restauralo desde esta lista.');
+		error = 'Ese libro ya estaba borrado.';
+	}
+}
+
+const l = id ? libroPanel(id) : null;
+if (!l) return new Response('Ese libro no está.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const historial = historialPrestamos(id).filter((p) => p.hasta);
+const esLeyendo = ajuste('leyendo') === String(id);
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo={l.titulo} seccion="biblioteca">
+	<a class="enlace-volver" href="/panel/biblioteca"><Icono nombre="atras" />La biblioteca</a>
+	<div class="panel__cabeza">
+		<div><p class="volanta">{l.borrado_en ? 'Libro borrado' : 'Editar libro'}</p><h1 class="titulo-pagina titulo-pagina--medio">{l.titulo}</h1></div>
+		{!l.borrado_en && <a class="boton boton--secundario" href={`/vbiblioteca/${l.id}`}>Ver en el sitio</a>}
+	</div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+
+	<div class="dos-columnas">
+		<section class="caja">
+			<h2 class="caja__titulo">Datos</h2>
+			<form method="post" class="formulario">
+				<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="editar">
+				<CamposLibro libro={l} conNotas />
+				<div class="formulario__acciones"><button class="boton" type="submit" disabled={!!l.borrado_en}>Guardar</button></div>
+			</form>
+			<p class="caja__nota">Cargado el {fechaCorta(l.creado_en)}{l.actualizado_en && ` · última edición el ${fechaCorta(l.actualizado_en)}`}</p>
+		</section>
+
+		<div class="columna">
+			<section class="caja">
+				<h2 class="caja__titulo">Préstamo</h2>
+				{l.prestamo ? (
+					<>
+						<p class="caja__nota">Prestado{l.prestamo.a_quien ? '' : ' (falta anotar a quién)'}. En el sitio público dice solo «Prestado».</p>
+						<form method="post" class="formulario">
+							<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="editar-prestamo"><input type="hidden" name="prestamo" value={l.prestamo.id}>
+							<label class="campo campo--mitad"><span>A quién</span><input class="entrada" name="a_quien" maxlength="120" value={l.prestamo.a_quien} required></label>
+							<label class="campo campo--mitad"><span>Desde</span><input class="entrada" type="date" name="desde" value={l.prestamo.desde ?? ''}></label>
+							<label class="campo"><span>Nota</span><input class="entrada" name="nota" maxlength="300" value={l.prestamo.nota}></label>
+							<div class="formulario__acciones"><button class="boton boton--secundario" type="submit">Guardar el préstamo</button></div>
+						</form>
+						<form method="post" class="formulario">
+							<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="volvio"><input type="hidden" name="prestamo" value={l.prestamo.id}>
+							<label class="campo campo--mitad"><span>Volvió el</span><input class="entrada" type="date" name="hasta" value={hoy()}></label>
+							<div class="formulario__acciones"><button class="boton" type="submit"><Icono nombre="devolver" />Volvió</button></div>
+						</form>
+					</>
+				) : (
+					<form method="post" class="formulario">
+						<p class="caja__nota campo">Está en casa.</p>
+						<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="prestar">
+						<label class="campo campo--mitad"><span>Prestarlo a</span><input class="entrada" name="a_quien" maxlength="120" required></label>
+						<label class="campo campo--mitad"><span>Desde</span><input class="entrada" type="date" name="desde" value={hoy()}></label>
+						<label class="campo"><span>Nota</span><input class="entrada" name="nota" maxlength="300"></label>
+						<div class="formulario__acciones"><button class="boton" type="submit" disabled={!!l.borrado_en}>Anotar el préstamo</button></div>
+					</form>
+				)}
+				{historial.length > 0 && (
+					<details><summary class="enlace-flecha">Préstamos anteriores ({historial.length})</summary>
+						<ul class="renglones">{historial.map((p) => <li class="renglon"><span class="renglon__texto"><b>{p.a_quien || 'Sin anotar'}</b><small>{p.desde ? fechaCorta(p.desde) : '¿?'} → {fechaCorta(p.hasta!)}{p.nota && ` · ${p.nota}`}</small></span></li>)}</ul>
+					</details>
+				)}
+			</section>
+
+			{puede(u, 'editarContenido') && !l.borrado_en && (
+				<section class="caja">
+					<h2 class="caja__titulo">Leyendo ahora</h2>
+					<p class="caja__nota">{esLeyendo ? 'Este libro aparece en el inicio, en «Leyendo ahora».' : 'Mostralo en el inicio como el libro que estás leyendo.'}</p>
+					<form method="post"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="leyendo">
+						{esLeyendo ? <button class="boton boton--secundario" type="submit" name="quitar" value="1">Sacarlo del inicio</button> : <button class="boton boton--secundario" type="submit">Marcar como «Leyendo ahora»</button>}
+					</form>
+				</section>
+			)}
+
+			{!l.borrado_en && (
+				<section class="caja">
+					<h2 class="caja__titulo">Borrar</h2>
+					<p class="caja__nota">Sale del sitio y del panel. Se puede restaurar desde «Ver los borrados».</p>
+					<form method="post" data-confirmar={`¿Borrar «${l.titulo}»?`}><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="borrar">
+						<button class="boton boton--peligro" type="submit"><Icono nombre="papelera" />Borrar el libro</button>
+					</form>
+				</section>
+			)}
+		</div>
+	</div>
+</Panel>

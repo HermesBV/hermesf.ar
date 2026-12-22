@@ -1,0 +1,9 @@
+---
+/** Las pestañas de la sección Contenido. */
+interface Props { actual: 'textos' | 'cv' | 'archivos' | string }
+const { actual } = Astro.props;
+const PESTANAS = [['textos', '/panel/contenido', 'Textos y ajustes'], ['cv', '/panel/cv', 'CV'], ['archivos', '/panel/archivos', 'Imágenes']];
+---
+<nav class="contenidos" aria-label="Qué editar">
+	{PESTANAS.map(([k, href, texto]) => <a href={href} aria-current={k === actual ? 'page' : undefined}>{texto}</a>)}
+</nav>

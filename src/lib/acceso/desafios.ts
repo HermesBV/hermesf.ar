@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { ahora, db, enSegundos } from '../db.ts';
 
-export type TipoDesafio = 'ingreso' | 'registro' | 'alta-llave' | 'alta-clave' | 'segundo-paso' | 'reautenticacion' | 'respaldo';
+export type TipoDesafio = 'ingreso' | 'registro' | 'alta-llave' | 'alta-clave' | 'segundo-paso' | 'reautenticacion' | 'respaldo' | 'importacion';
 
 export const guardarDesafio = (tipo: TipoDesafio, valor: string, segundos: number, usuarioId: number | null = null, datos: unknown = null): string => {
 	const id = randomUUID();

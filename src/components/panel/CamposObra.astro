@@ -1,0 +1,21 @@
+---
+/** Los campos de una obra (escrito, informe o presentación), para subirla o editarla. */
+import { TIPOS_OBRA, type DatosObra } from '../../lib/edicion.ts';
+
+interface Props { obra?: Partial<DatosObra>; archivoObligatorio?: boolean; archivoActual?: string | null }
+const { obra = { tipo: 'escrito', publicada: true }, archivoObligatorio = false, archivoActual = null } = Astro.props;
+---
+<label class="campo campo--mitad"><span>Tipo</span>
+	<select class="entrada" name="tipo">{Object.entries(TIPOS_OBRA).map(([k, t]) => <option value={k} selected={k === obra.tipo}>{t}</option>)}</select>
+</label>
+<label class="campo campo--mitad"><span>Fecha</span><input class="entrada" name="fecha" required pattern="\d{4}(-\d{2})?" maxlength="7" placeholder="2026-08" value={obra.fecha ?? ''}><small>Año (2026) o año y mes (2026-08).</small></label>
+<label class="campo"><span>Título</span><input class="entrada" name="titulo" required maxlength="300" value={obra.titulo ?? ''}></label>
+<label class="campo campo--mitad"><span>Serie (opcional)</span><input class="entrada" name="serie" maxlength="200" value={obra.serie ?? ''} placeholder="Informe de coyuntura macroeconómica"></label>
+<label class="campo campo--tercio"><span>Número</span><input class="entrada" name="numero" inputmode="numeric" maxlength="6" value={obra.numero ?? ''}></label>
+<label class="campo campo--mitad"><span>Dónde</span><input class="entrada" name="lugar" maxlength="200" value={obra.lugar ?? ''} placeholder="XVI Jornadas de Sociología · UBA-FSOC"></label>
+<label class="campo"><span>Resumen (Markdown, opcional)</span><textarea class="entrada entrada--area" name="resumen_md" rows="3" maxlength="3000">{obra.resumen_md ?? ''}</textarea></label>
+<label class="campo"><span>{archivoActual ? 'Reemplazar el archivo' : 'El archivo'}</span>
+	<input class="entrada" type="file" name="archivo" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" required={archivoObligatorio} data-archivo="archivo-obra">
+	<small id="archivo-obra">{archivoActual ? `Ahora: ${archivoActual}. Dejalo vacío para no cambiarlo.` : 'PDF o PPTX, hasta 40 MB.'}</small>
+</label>
+<label class="casilla campo"><input type="checkbox" name="publicada" value="si" checked={obra.publicada !== false}> Publicada (si no, queda guardada pero no se ve en el sitio)</label>

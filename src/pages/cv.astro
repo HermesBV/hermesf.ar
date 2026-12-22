@@ -1,10 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
-import { ajuste, contacto, cv } from '../lib/contenido.ts';
-import { markdownEnLinea } from '../lib/markdown.ts';
+import { ajuste, contacto, cv, pagina } from '../lib/contenido.ts';
+import { markdown, markdownEnLinea } from '../lib/markdown.ts';
 import { slugDe } from '../lib/texto.ts';
 
 const secciones = cv();
+const intro = pagina('cv');
 const c = contacto();
 ---
 <Base titulo="CV · Hermes Fernández" seccion="cv" descripcion="Currículum de Hermes Fernández: experiencia, formación, eventos académicos, habilidades e idiomas.">
@@ -13,6 +14,7 @@ const c = contacto();
 			<p class="volanta">Currículum</p>
 			<h1 class="titulo-pagina">Hermes <em>Fernández</em></h1>
 			<p class="bajada">{ajuste('volanta')} · {ajuste('ciudad')}</p>
+			{intro?.cuerpo_md && <div class="bajada prosa" set:html={markdown(intro.cuerpo_md)} />}
 			<p class="cv__contacto">
 				{c.correo && <a href={`mailto:${c.correo}`}>{c.correo}</a>}
 				{c.linkedin && <a href={c.linkedin} rel="me noopener">LinkedIn</a>}

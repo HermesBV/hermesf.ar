@@ -1,0 +1,60 @@
+---
+import Panel from '../../../layouts/Panel.astro';
+import Icono from '../../../components/Icono.astro';
+import CamposObra from '../../../components/panel/CamposObra.astro';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acceso/web.ts';
+import { urlObra } from '../../../lib/contenido.ts';
+import { borrarObra, editarObra, obraPanel, validarObra } from '../../../lib/edicion.ts';
+import { subirArchivo } from '../../../lib/subidas.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'editarContenido')) return noPermitido();
+const id = /^\d{1,7}$/.test(Astro.params.id || '') ? Number(Astro.params.id) : 0;
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarContenido');
+	if (f instanceof Response) return f;
+	if (f.get('accion') === 'borrar') {
+		if (borrarObra(id)) return despuesDe('/panel/escritos', 'Borrado. El archivo sigue guardado por si lo volvés a subir.');
+		error = 'Esa obra ya no estaba.';
+	} else {
+		const d = validarObra(f);
+		if (!d.ok) error = d.error;
+		else {
+			const archivo = await subirArchivo(f, 'archivo', u.id);
+			if (archivo && !archivo.ok) error = archivo.error;
+			else if (archivo && !['pdf', 'pptx'].includes(archivo.valor.extension)) error = 'El archivo tiene que ser PDF o PPTX.';
+			else if (editarObra(id, d.valor, archivo?.ok ? archivo.valor : null)) return despuesDe(`/panel/escritos/${id}`, 'Guardado.');
+			else error = 'Esa obra ya no estaba.';
+		}
+	}
+}
+
+const o = id ? obraPanel(id) : null;
+if (!o) return new Response('Esa obra no está.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const publica = o.publicada ? urlObra({ tipo: o.tipo, slug: o.slug, extension: o.extension }) : null;
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo={o.titulo} seccion="escritos">
+	<a class="enlace-volver" href="/panel/escritos"><Icono nombre="atras" />Escritos y presentaciones</a>
+	<div class="panel__cabeza">
+		<div><p class="volanta">Editar</p><h1 class="titulo-pagina titulo-pagina--medio">{o.titulo}</h1></div>
+		{publica && <a class="boton boton--secundario" href={publica}>Ver el archivo publicado</a>}
+	</div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+	<section class="caja">
+		<form method="post" enctype="multipart/form-data" class="formulario">
+			<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="editar">
+			<CamposObra obra={o} archivoActual={o.nombre_archivo} />
+			<div class="formulario__acciones"><button class="boton" type="submit">Guardar</button></div>
+		</form>
+		<p class="caja__nota">La dirección pública no cambia aunque cambies el título: {publica ?? `(oculta) /${o.tipo === 'presentacion' ? 'presentaciones' : 'escritos'}/${o.slug}`}.{o.minutos_lectura && ` · ${o.minutos_lectura} minutos de lectura.`}</p>
+	</section>
+	<section class="caja">
+		<h2 class="caja__titulo">Borrar</h2>
+		<p class="caja__nota">Sale del sitio. Si querés que deje de verse sin borrarlo, destildá «Publicada».</p>
+		<form method="post" data-confirmar={`¿Borrar «${o.titulo}»?`}><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="borrar">
+			<button class="boton boton--peligro" type="submit"><Icono nombre="papelera" />Borrar</button></form>
+	</section>
+</Panel>

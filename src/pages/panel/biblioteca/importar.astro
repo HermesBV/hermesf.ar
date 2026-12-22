@@ -1,0 +1,97 @@
+---
+import Panel from '../../../layouts/Panel.astro';
+import Icono from '../../../components/Icono.astro';
+import { guardarDesafio, tomarDesafio } from '../../../lib/acceso/desafios.ts';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acceso/web.ts';
+import { aplicar, comparar, type Plan } from '../../../lib/importacion.ts';
+import { leerPlanilla } from '../../../lib/planillas.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'importarExcel')) return noPermitido();
+const MAX = 10 * 1024 * 1024;
+let error = '';
+let plan: Plan | null = null;
+let paso = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'importarExcel');
+	if (f instanceof Response) return f;
+	if (f.get('accion') === 'comparar') {
+		const archivo = f.get('planilla');
+		if (!(archivo instanceof File) || archivo.size === 0) error = 'Elegí el archivo del Excel (.xlsx) o un CSV.';
+		else if (archivo.size > MAX) error = 'El archivo pasa de 10 MB.';
+		else {
+			try {
+				plan = comparar(leerPlanilla(Buffer.from(await archivo.arrayBuffer())));
+				paso = guardarDesafio('importacion', '', 30 * 60, u.id, plan);
+			} catch (e) {
+				error = `No se pudo leer el archivo: ${e instanceof Error ? e.message : 'formato desconocido'}.`;
+			}
+		}
+	} else if (f.get('accion') === 'aplicar') {
+		const d = tomarDesafio<Plan>(f.get('paso'), 'importacion');
+		if (!d || d.usuarioId !== u.id) error = 'Pasó demasiado tiempo desde que subiste el archivo. Subilo de nuevo.';
+		else {
+			const r = aplicar(d.datos, u.id, f.get('borrar_faltantes') === 'si');
+			return despuesDe('/panel/biblioteca', `Importación lista: ${r.agregados} agregados, ${r.actualizados} actualizados${r.borrados ? `, ${r.borrados} borrados` : ''}.`);
+		}
+	}
+}
+
+const CAMPOS: Record<string, string> = { editorial: 'editorial', anio: 'año', pais: 'país', prestado: 'prestado' };
+const valor = (c: string, v: unknown): string => (c === 'prestado' ? (v ? 'Sí' : 'No') : v === null || v === '' ? '—' : String(v));
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo="Importar el Excel" seccion="biblioteca">
+	<a class="enlace-volver" href="/panel/biblioteca"><Icono nombre="atras" />La biblioteca</a>
+	<div class="panel__cabeza"><div><p class="volanta">Biblioteca</p><h1 class="titulo-pagina">Importar el <em>Excel</em></h1></div></div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+
+	{!plan ? (
+		<section class="caja">
+			<p class="caja__nota">Subí el Excel de la biblioteca (el mismo de siempre, con las columnas Titulo, Autor, Editorial, Anio, Pais y Prestado) o su CSV. Antes de cambiar nada, te muestro qué libros son nuevos, cuáles cambiaron y cuáles no están en el archivo.</p>
+			<form method="post" enctype="multipart/form-data" class="formulario">
+				<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="comparar">
+				<label class="soltar campo">
+					<Icono nombre="subir" /><b>Elegí el archivo</b><small>.xlsx o .csv, hasta 10 MB</small>
+					<input type="file" name="planilla" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required data-archivo="archivo-elegido">
+					<small id="archivo-elegido" aria-live="polite"></small>
+				</label>
+				<div class="formulario__acciones"><button class="boton" type="submit">Comparar con la biblioteca</button></div>
+			</form>
+		</section>
+	) : (
+		<>
+			<div class="cifras">
+				<div class="cifra-tarjeta"><b>{plan.nuevos.length}</b><span>nuevos</span></div>
+				<div class="cifra-tarjeta"><b>{plan.cambiados.length}</b><span>con cambios</span></div>
+				<div class="cifra-tarjeta"><b>{plan.faltan.length}</b><span>no están en el archivo</span></div>
+				<div class="cifra-tarjeta"><b>{plan.iguales}</b><span>iguales</span></div>
+			</div>
+			{plan.errores.length > 0 && <details class="caja"><summary class="caja__titulo">{plan.errores.length} filas con problemas</summary><ul>{plan.errores.slice(0, 50).map((e) => <li class="caja__nota">{e}</li>)}</ul></details>}
+			{plan.nuevos.length > 0 && (
+				<details class="caja" open={plan.nuevos.length <= 20}><summary class="caja__titulo">Nuevos ({plan.nuevos.length})</summary>
+					<ul class="renglones">{plan.nuevos.slice(0, 200).map((l) => <li class="renglon"><span class="renglon__texto"><b>{l.titulo}</b><small>{[l.autor, l.editorial, l.anio, l.pais, l.prestado ? 'prestado' : ''].filter(Boolean).join(' · ')}</small></span></li>)}</ul>
+				</details>
+			)}
+			{plan.cambiados.length > 0 && (
+				<details class="caja" open={plan.cambiados.length <= 20}><summary class="caja__titulo">Con cambios ({plan.cambiados.length})</summary>
+					<ul class="renglones">{plan.cambiados.slice(0, 200).map((c) => <li class="renglon"><span class="renglon__texto"><b>{c.despues.titulo}</b><small>{c.campos.map((k) => `${CAMPOS[k]}: ${valor(k, c.antes[k as keyof typeof c.antes])} → ${valor(k, c.despues[k as keyof typeof c.despues])}`).join(' · ')}</small></span></li>)}</ul>
+				</details>
+			)}
+			<form method="post" class="caja formulario" data-confirmar="¿Aplicar estos cambios a la biblioteca?">
+				<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="aplicar"><input type="hidden" name="paso" value={paso}>
+				{plan.faltan.length > 0 && (
+					<div class="campo">
+						<p class="caja__nota">{plan.faltan.length} libros de la biblioteca no están en el archivo (por ejemplo: {plan.faltan.slice(0, 3).map((x) => `«${x.titulo}»`).join(', ')}). Si no marcás nada, quedan como están.</p>
+						<label class="casilla"><input type="checkbox" name="borrar_faltantes" value="si"> Borrar los que no están en el archivo (se pueden restaurar)</label>
+					</div>
+				)}
+				<div class="formulario__acciones">
+					<button class="boton" type="submit">Aplicar los cambios</button>
+					<a class="boton boton--secundario" href="/panel/biblioteca/importar">Elegir otro archivo</a>
+				</div>
+			</form>
+		</>
+	)}
+</Panel>

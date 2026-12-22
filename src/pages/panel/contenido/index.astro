@@ -1,0 +1,88 @@
+---
+import Panel from '../../../layouts/Panel.astro';
+import Icono from '../../../components/Icono.astro';
+import Contenidos from '../../../components/panel/Contenidos.astro';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acceso/web.ts';
+import { ajuste, contacto, foto } from '../../../lib/contenido.ts';
+import { PAGINAS, cambiarFoto, guardarAjustes, paginasEditables } from '../../../lib/edicion.ts';
+import { srcset } from '../../../lib/media.ts';
+import { subirArchivo } from '../../../lib/subidas.ts';
+import { fechaHora } from '../../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'editarContenido')) return noPermitido();
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarContenido');
+	if (f instanceof Response) return f;
+	if (f.get('accion') === 'ajustes') {
+		const r = guardarAjustes(f);
+		if (r.ok) return despuesDe('/panel/contenido', 'Guardado. Ya se ve en el sitio.');
+		error = r.error;
+	} else if (f.get('accion') === 'foto') {
+		const r = await subirArchivo(f, 'foto', u.id, true);
+		if (!r) error = 'Elegí una imagen.';
+		else if (!r.ok) error = r.error;
+		else {
+			const c = cambiarFoto(r.valor);
+			if (c.ok) return despuesDe('/panel/contenido', 'Cambiaste la foto.');
+			error = c.error;
+		}
+	}
+}
+
+const textos = paginasEditables();
+const c = contacto();
+const retrato = foto();
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo="Contenido" seccion="contenido">
+	<div class="panel__cabeza"><div><p class="volanta">Contenido</p><h1 class="titulo-pagina">Textos del <em>sitio</em></h1></div></div>
+	<Contenidos actual="textos" />
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+
+	<section class="caja">
+		<h2 class="caja__titulo">Textos</h2>
+		<p class="caja__nota">Se escriben en Markdown, con vista previa. Cada vez que guardás queda una versión, por si querés volver atrás.</p>
+		<ul class="renglones">
+			{textos.map((t) => (
+				<li class="renglon">
+					<span class="renglon__icono"><Icono nombre="pluma" /></span>
+					<span class="renglon__texto"><b><a href={`/panel/contenido/${t.slug}`}>{PAGINAS[t.slug] || t.slug}</a></b><small>{t.cuerpo_md ? t.cuerpo_md.slice(0, 90) + (t.cuerpo_md.length > 90 ? '…' : '') : 'Vacío'} · editado {fechaHora(t.actualizado_en)}</small></span>
+					<a class="boton boton--secundario boton--chico" href={`/panel/contenido/${t.slug}`}>Editar</a>
+				</li>
+			))}
+		</ul>
+	</section>
+
+	<div class="dos-columnas">
+		<section class="caja">
+			<h2 class="caja__titulo">Datos de contacto</h2>
+			<form method="post" class="formulario">
+				<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="ajustes">
+				<label class="campo"><span>La línea de arriba de tu nombre</span><input class="entrada" name="volanta" maxlength="120" value={ajuste('volanta') ?? ''}></label>
+				<label class="campo campo--mitad"><span>Ciudad (en el CV)</span><input class="entrada" name="ciudad" maxlength="80" value={ajuste('ciudad') ?? ''}></label>
+				<label class="campo campo--mitad"><span>Correo</span><input class="entrada" name="correo" type="email" maxlength="120" value={c.correo}></label>
+				<label class="campo campo--mitad"><span>LinkedIn</span><input class="entrada" name="linkedin" type="url" maxlength="200" value={c.linkedin} placeholder="https://"></label>
+				<label class="campo campo--mitad"><span>GitHub</span><input class="entrada" name="github" type="url" maxlength="200" value={c.github} placeholder="https://"></label>
+				<p class="caja__nota campo">El teléfono no se publica.</p>
+				<div class="formulario__acciones"><button class="boton" type="submit">Guardar</button></div>
+			</form>
+		</section>
+		<section class="caja">
+			<h2 class="caja__titulo">Foto</h2>
+			{retrato && (
+				<picture class="foto-actual">
+					<source type="image/avif" srcset={srcset(retrato, 'avif')} sizes="160px">
+					<img src={`/media/${retrato.variantes.find((v) => v.formato === 'webp')?.archivo}`} srcset={srcset(retrato, 'webp')} sizes="160px" alt="La foto actual" width="160" height="160">
+				</picture>
+			)}
+			<form method="post" enctype="multipart/form-data" class="formulario">
+				<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="foto">
+				<label class="campo"><span>Foto nueva</span><input class="entrada" type="file" name="foto" accept="image/jpeg,image/png,image/webp,image/avif" required data-archivo="foto-elegida"><small id="foto-elegida">JPG, PNG, WebP o AVIF. Se recorta en círculo en el inicio.</small></label>
+				<div class="formulario__acciones"><button class="boton boton--secundario" type="submit"><Icono nombre="subir" />Cambiar la foto</button></div>
+			</form>
+		</section>
+	</div>
+</Panel>

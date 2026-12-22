@@ -1,0 +1,57 @@
+---
+import Panel from '../../layouts/Panel.astro';
+import Icono from '../../components/Icono.astro';
+import Contenidos from '../../components/panel/Contenidos.astro';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../lib/acceso/web.ts';
+import { archivosSubidos } from '../../lib/edicion.ts';
+import { urlMedia } from '../../lib/media.ts';
+import { subirArchivo } from '../../lib/subidas.ts';
+import { fechaCorta } from '../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'editarContenido')) return noPermitido();
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarContenido');
+	if (f instanceof Response) return f;
+	const r = await subirArchivo(f, 'imagen', u.id, true);
+	if (!r) error = 'Elegí una imagen.';
+	else if (!r.ok) error = r.error;
+	else return despuesDe('/panel/archivos', 'Subida. Copiá su línea y pegala en el texto.');
+}
+
+const imagenes = archivosSubidos().filter((a) => a.tipo.startsWith('image/'));
+const lineaMarkdown = (a: (typeof imagenes)[number]): string => {
+	const grande = a.variantes.filter((v) => v.formato === 'webp').at(-1);
+	return `![${a.nombre.replace(/\.[^.]+$/, '').replace(/[\[\]]/g, '')}](${urlMedia(grande ? grande.archivo : `${a.sha256}.${a.extension}`)})`;
+};
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo="Imágenes" seccion="contenido">
+	<div class="panel__cabeza"><div><p class="volanta">Contenido</p><h1 class="titulo-pagina">Imágenes para los <em>textos</em></h1></div></div>
+	<Contenidos actual="archivos" />
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+	<section class="caja">
+		<form method="post" enctype="multipart/form-data" class="formulario">
+			<input type="hidden" name="_token" value={token}>
+			<label class="soltar campo"><Icono nombre="imagen" /><b>Elegí una imagen</b><small>JPG, PNG, WebP o AVIF, hasta 40 MB. Se guarda en tres tamaños livianos.</small>
+				<input type="file" name="imagen" accept="image/jpeg,image/png,image/webp,image/avif" required data-archivo="imagen-elegida"><small id="imagen-elegida" aria-live="polite"></small></label>
+			<div class="formulario__acciones"><button class="boton" type="submit"><Icono nombre="subir" />Subir</button></div>
+		</form>
+	</section>
+	<section class="caja">
+		<h2 class="caja__titulo">Subidas ({imagenes.length})</h2>
+		{imagenes.length === 0 ? <p class="caja__nota">Todavía no hay imágenes.</p> : (
+			<ul class="galeria">
+				{imagenes.map((a) => (
+					<li>
+						<img src={urlMedia(a.variantes.find((v) => v.formato === 'webp')?.archivo || `${a.sha256}.${a.extension}`)} alt={a.nombre} loading="lazy" width="160" height="120">
+						<small>{a.nombre} · {fechaCorta(a.subido_en)}</small>
+						<div class="copiable"><code id={`md-${a.id}`}>{lineaMarkdown(a)}</code><button class="boton boton--chico" type="button" data-copiar={`md-${a.id}`}><Icono nombre="copiar" />Copiar</button></div>
+					</li>
+				))}
+			</ul>
+		)}
+	</section>
+</Panel>

@@ -1,0 +1,64 @@
+---
+import Panel from '../../../layouts/Panel.astro';
+import Icono from '../../../components/Icono.astro';
+import CamposObra from '../../../components/panel/CamposObra.astro';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acceso/web.ts';
+import { TIPOS_OBRA, crearObra, obrasPanel, validarObra } from '../../../lib/edicion.ts';
+import { subirArchivo } from '../../../lib/subidas.ts';
+import { fechaObra } from '../../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'editarContenido')) return noPermitido();
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarContenido');
+	if (f instanceof Response) return f;
+	const d = validarObra(f);
+	if (!d.ok) error = d.error;
+	else {
+		const archivo = await subirArchivo(f, 'archivo', u.id);
+		if (!archivo) error = 'Elegí el PDF o la presentación.';
+		else if (!archivo.ok) error = archivo.error;
+		else if (!['pdf', 'pptx'].includes(archivo.valor.extension)) error = 'Para un escrito o una presentación, el archivo tiene que ser PDF o PPTX.';
+		else {
+			crearObra(d.valor, archivo.valor);
+			return despuesDe('/panel/escritos', `Subido: «${d.valor.titulo}».${d.valor.publicada ? ' Ya se ve en el sitio.' : ''}`);
+		}
+	}
+}
+
+const lista = obrasPanel();
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo="Escritos y presentaciones" seccion="escritos">
+	<div class="panel__cabeza"><div><p class="volanta">Contenido</p><h1 class="titulo-pagina">Escritos y <em>presentaciones</em></h1></div></div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+
+	<details class="caja" open={!!error}>
+		<summary class="caja__titulo"><Icono nombre="subir" /> Subir un escrito o una presentación</summary>
+		<form method="post" enctype="multipart/form-data" class="formulario">
+			<input type="hidden" name="_token" value={token}>
+			<CamposObra archivoObligatorio />
+			<div class="formulario__acciones"><button class="boton" type="submit">Subir</button></div>
+		</form>
+	</details>
+
+	<section class="caja">
+		<h2 class="caja__titulo">Todos ({lista.length})</h2>
+		<div class="desliza"><table class="tabla-simple">
+			<thead><tr><th>Título</th><th>Tipo</th><th>Fecha</th><th>Archivo</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
+			<tbody>
+				{lista.map((o) => (
+					<tr>
+						<td><b>{o.titulo}</b>{!o.publicada && <> <span class="estado estado--vencida">Oculta</span></>}</td>
+						<td class="tenue">{TIPOS_OBRA[o.tipo]}{o.numero && ` N° ${o.numero}`}</td>
+						<td class="tenue">{fechaObra(o.fecha)}</td>
+						<td class="tenue">{o.extension ? `${o.extension.toUpperCase()} · ${((o.bytes ?? 0) / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : '—'}</td>
+						<td><a class="boton boton--secundario boton--chico" href={`/panel/escritos/${o.id}`}>Editar</a></td>
+					</tr>
+				))}
+			</tbody>
+		</table></div>
+	</section>
+</Panel>

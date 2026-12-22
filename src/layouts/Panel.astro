@@ -1,18 +1,27 @@
 ---
 import Base from './Base.astro';
 import Icono, { type NombreIcono } from '../components/Icono.astro';
-import { puede } from '../lib/acceso/web.ts';
+import { puede, PERMISOS } from '../lib/acceso/web.ts';
 import { iniciales } from '../lib/texto.ts';
 
-interface Props { titulo: string; seccion: 'resumen' | 'personas' | 'seguridad' | '' }
+export type SeccionPanel = 'resumen' | 'biblioteca' | 'prestamos' | 'contenido' | 'escritos' | 'personas' | 'seguridad' | '';
+interface Props { titulo: string; seccion: SeccionPanel }
 const { titulo, seccion } = Astro.props;
 const u = Astro.locals.usuario!;
 const s = Astro.locals.sesion!;
-const SECCIONES: Array<[string, string, string, NombreIcono]> = [
-	['resumen', '/panel', 'Resumen', 'casa'],
-	...(puede(u, 'gestionarPersonas') ? [['personas', '/panel/personas', 'Personas', 'personas'] as [string, string, string, NombreIcono]] : []),
-	['seguridad', '/panel/seguridad', 'Seguridad', 'escudo'],
+const aviso = Astro.url.searchParams.get('aviso');
+
+// Cada sección con el permiso que pide (sin permiso, para todos los que entraron).
+const TODAS: Array<[SeccionPanel, string, string, NombreIcono, keyof typeof PERMISOS | null]> = [
+	['resumen', '/panel', 'Resumen', 'casa', null],
+	['biblioteca', '/panel/biblioteca', 'Biblioteca', 'libro', 'editarLibros'],
+	['prestamos', '/panel/prestamos', 'Préstamos', 'devolver', 'verPrestamos'],
+	['contenido', '/panel/contenido', 'Contenido', 'pluma', 'editarContenido'],
+	['escritos', '/panel/escritos', 'Escritos', 'documento', 'editarContenido'],
+	['personas', '/panel/personas', 'Personas', 'personas', 'gestionarPersonas'],
+	['seguridad', '/panel/seguridad', 'Seguridad', 'escudo', null],
 ];
+const SECCIONES = TODAS.filter(([, , , , permiso]) => !permiso || puede(u, permiso));
 ---
 <Base titulo={`${titulo} · Panel`} privada>
 	<meta slot="cabeza" name="token-formularios" content={s.tokenFormularios}>
@@ -27,8 +36,11 @@ const SECCIONES: Array<[string, string, string, NombreIcono]> = [
 				<button class="boton boton--secundario boton--chico" type="submit"><Icono nombre="salir" />Salir</button>
 			</form>
 		</aside>
-		<main class="panel__cuerpo"><slot /></main>
-		<nav class="panel__pestanas panel__pestanas--3" aria-label="Panel">
+		<main class="panel__cuerpo">
+			{aviso && <p class="aviso" role="status">{aviso}</p>}
+			<slot />
+		</main>
+		<nav class="panel__pestanas panel__pestanas--deslizables" aria-label="Panel">
 			{SECCIONES.map(([clave, href, texto, icono]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}><Icono nombre={icono} /><span>{texto}</span></a>)}
 		</nav>
 	</div>
@@ -36,5 +48,7 @@ const SECCIONES: Array<[string, string, string, NombreIcono]> = [
 
 <script>
 	import { iniciarAcceso } from '../scripts/acceso.ts';
+	import { iniciarPanel } from '../scripts/panel.ts';
 	iniciarAcceso();
+	iniciarPanel();
 </script>

@@ -1,22 +1,27 @@
 ---
 import Panel from '../../layouts/Panel.astro';
+import Icono from '../../components/Icono.astro';
+import CamposLibro from '../../components/panel/CamposLibro.astro';
 import { llavesDe } from '../../lib/acceso/llaves.ts';
 import { usuarioPorId } from '../../lib/acceso/usuarios.ts';
 import { codigosSinUsar } from '../../lib/acceso/respaldo.ts';
 import { puede } from '../../lib/acceso/web.ts';
+import { prestamosAbiertos, ultimosCargados } from '../../lib/biblioteca.ts';
 import { libros, obras } from '../../lib/contenido.ts';
 import { db } from '../../lib/db.ts';
+import { fechaCorta } from '../../lib/texto.ts';
 
 const u = Astro.locals.usuario!;
 const fila = usuarioPorId(u.id)!;
 const llaves = llavesDe(u.id).length;
 const conRespaldo = !!fila.hash_clave && !!fila.totp_cifrado;
 const todos = libros();
-const prestados = todos.filter((l) => l.prestado).length;
+const prestamos = puede(u, 'verPrestamos') ? prestamosAbiertos() : [];
+const sinAnotar = prestamos.filter((p) => !p.a_quien).length;
 const personas = (db().prepare('SELECT COUNT(*) AS n FROM usuarios WHERE activo = 1').get() as { n: number }).n;
-const sinAnotar = (db().prepare("SELECT COUNT(*) AS n FROM prestamos WHERE hasta IS NULL AND a_quien = ''").get() as { n: number }).n;
 const bienvenida = Astro.url.searchParams.has('bienvenida');
 const dia = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+const token = Astro.locals.sesion!.tokenFormularios;
 ---
 <Panel titulo="Resumen" seccion="resumen">
 	<div class="panel__cabeza">
@@ -36,14 +41,48 @@ const dia = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', 
 
 	<div class="cifras">
 		<div class="cifra-tarjeta"><b>{todos.length}</b><span>libros</span></div>
-		<div class="cifra-tarjeta"><b>{prestados}</b><span>prestados</span></div>
-		<div class="cifra-tarjeta"><b>{obras().length}</b><span>escritos y presentaciones</span></div>
-		<div class="cifra-tarjeta"><b>{personas}</b><span>{personas === 1 ? 'persona con acceso' : 'personas con acceso'}</span></div>
+		<div class="cifra-tarjeta"><b>{todos.filter((l) => l.prestado).length}</b><span>prestados</span></div>
+		<div class="cifra-tarjeta"><b>{ultimosCargados()}</b><span>cargados en el último mes</span></div>
+		<div class="cifra-tarjeta"><b>{puede(u, 'editarContenido') ? obras().length : personas}</b><span>{puede(u, 'editarContenido') ? 'escritos y presentaciones' : 'personas con acceso'}</span></div>
 	</div>
 
-	<section class="caja">
-		<h2 class="caja__titulo">Lo que viene</h2>
-		<p class="caja__nota">Esta es la primera versión del panel: el acceso, las invitaciones y la seguridad. La carga de libros, los préstamos y la edición de los textos, el CV y los escritos llegan en la próxima.</p>
-		{puede(u, 'verPrestamos') && sinAnotar > 0 && <p class="caja__nota">Hay {sinAnotar} libros marcados como prestados en el sitio anterior sin anotar a quién. Vas a poder completarlos desde la sección Biblioteca.</p>}
-	</section>
+	{puede(u, 'editarLibros') && (
+		<div class="dos-columnas">
+			<section class="caja">
+				<div class="caja__cabeza"><h2 class="caja__titulo">Cargar un libro</h2>{puede(u, 'importarExcel') && <a class="enlace-flecha" href="/panel/biblioteca/importar">Importar el Excel</a>}</div>
+				<form method="post" action="/panel/biblioteca" class="formulario">
+					<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="crear">
+					<CamposLibro conPrestamo />
+					<div class="formulario__acciones">
+						<button class="boton" type="submit">Guardar libro</button>
+						<button class="boton boton--secundario" type="submit" name="otro" value="1">Guardar y cargar otro</button>
+					</div>
+				</form>
+			</section>
+			<section class="caja">
+				<div class="caja__cabeza"><h2 class="caja__titulo">Préstamos abiertos</h2><span class="caja__nota">Solo se ven en el panel</span></div>
+				{sinAnotar > 0 && <p class="aviso aviso--alerta">{sinAnotar} préstamos del sitio anterior no dicen a quién. <a href="/panel/prestamos">Completalos</a></p>}
+				<ul class="renglones">
+					{prestamos.slice(0, 6).map((p) => (
+						<li class="renglon">
+							<span class="renglon__texto"><b><a href={`/panel/biblioteca/${p.libro_id}`}>{p.titulo}</a></b><small>{p.a_quien ? `A ${p.a_quien}` : 'Sin anotar a quién'}{p.desde && ` · desde el ${fechaCorta(p.desde)}`}</small></span>
+						</li>
+					))}
+				</ul>
+				<a class="enlace-flecha" href="/panel/prestamos">Los {prestamos.length} préstamos</a>
+			</section>
+		</div>
+	)}
+
+	{puede(u, 'editarContenido') && (
+		<section class="caja">
+			<h2 class="caja__titulo">Atajos</h2>
+			<div class="atajos">
+				<a class="tarjeta" href="/panel/contenido/inicio"><Icono nombre="pluma" /><span>Editar la presentación del inicio</span></a>
+				<a class="tarjeta" href="/panel/escritos"><Icono nombre="subir" /><span>Subir un escrito o una presentación</span></a>
+				<a class="tarjeta" href="/panel/cv"><Icono nombre="documento" /><span>Actualizar el CV</span></a>
+				<a class="tarjeta" href="/panel/personas"><Icono nombre="personas" /><span>Invitar a alguien</span></a>
+			</div>
+		</section>
+	)}
 </Panel>

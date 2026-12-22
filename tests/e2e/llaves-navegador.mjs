@@ -123,6 +123,33 @@ try {
 	console.log('✓ volvió a entrar con la llave');
 	await capturar('e2e-06-panel', 390, 844);
 
+	// 4. Las pantallas del panel de biblioteca y contenido: cargan sin errores y sin desbordar.
+	const PANTALLAS = [
+		['e2e-07-biblioteca', '/panel/biblioteca'], ['e2e-08-prestamos', '/panel/prestamos'], ['e2e-09-libro', '/panel/biblioteca/4'],
+		['e2e-10-texto', '/panel/contenido/inicio'], ['e2e-11-contenido', '/panel/contenido'], ['e2e-12-cv', '/panel/cv'],
+		['e2e-13-escritos', '/panel/escritos'], ['e2e-14-importar', '/panel/biblioteca/importar'],
+	];
+	for (const [nombre, ruta] of PANTALLAS) {
+		await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, s);
+		await ir(`${base}${ruta}`);
+		const estado = await evaluar('document.title');
+		if (/404|No está/.test(estado)) fallar(`${ruta} no cargó (${estado})`);
+		await capturar(nombre, 1280);
+		await capturar(nombre, 390, 844);
+		const desborde = await evaluar('document.documentElement.scrollWidth > window.innerWidth + 1');
+		if (desborde) fallar(`${ruta} se desborda a lo ancho en el teléfono`);
+	}
+	console.log('✓ las pantallas del panel cargan y no se desbordan en el teléfono');
+
+	// 5. La vista previa del editor se actualiza al escribir.
+	await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, s);
+	await ir(`${base}/panel/contenido/inicio`);
+	await evaluar("const a = document.querySelector('#cuerpo'); a.value = 'Vista **previa** viva'; a.dispatchEvent(new Event('input'))");
+	await esperar(1200);
+	const vista = await evaluar("document.querySelector('[data-vista-previa]').innerHTML");
+	if (!vista.includes('<strong>previa</strong>')) fallar(`La vista previa no se actualizó: «${vista.slice(0, 120)}»`);
+	console.log('✓ la vista previa del editor se actualiza al escribir');
+
 	const errores = eventos.filter((e) => e.method === 'Runtime.exceptionThrown').map((e) => e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text);
 	if (errores.length) fallar(`Errores en la consola:\n${errores.join('\n')}`);
 	console.log('✓ sin errores de JavaScript');

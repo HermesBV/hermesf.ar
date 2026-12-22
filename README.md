@@ -49,10 +49,27 @@ npm run test:todo         # compila y corre todo: los flujos de acceso y el serv
 
 - `tests/acceso.test.ts`: invitaciones, llaves de acceso (con un autenticador en software, `tests/llavero.ts`), el
   respaldo con contraseña y código, los códigos de recuperación, el límite de intentos y las sesiones.
-- `tests/servidor.test.ts`: contra el servidor en modo producción, los permisos de cada rol, el origen y el token de los
-  formularios, las cabeceras de seguridad, la caché y que lo público nunca muestre a quién se prestó un libro.
+- `tests/contenido.test.ts`: la biblioteca del panel (alta, edición, baja, préstamos), la lectura de CSV y XLSX, la
+  importación del Excel, los textos con versiones, el CV, las obras, y que el Markdown y las subidas no dejen pasar
+  nada peligroso.
+- `tests/servidor.test.ts`: contra el servidor en modo producción, los permisos de cada rol en cada pantalla, el origen
+  y el token de los formularios, las cabeceras de seguridad, que lo guardado se vea en la próxima visita y que lo
+  público nunca muestre a quién se prestó un libro.
 - `tests/e2e/llaves-navegador.mjs`: en un Chrome real sin pantalla, con su autenticador virtual. Acepta una invitación,
-  sale y vuelve a entrar con la llave. Se corre a mano con el servidor andando (ver el encabezado del archivo).
+  sale, vuelve a entrar con la llave y recorre el panel (sin errores ni desbordes en el teléfono). Se corre a mano con
+  el servidor andando (ver el encabezado del archivo).
+
+## El panel
+
+| Sección | Quién | Qué |
+| --- | --- | --- |
+| Biblioteca | admin y editor | Cargar, editar, borrar (con deshacer) y buscar libros; «Leyendo ahora» (solo admin) |
+| Préstamos | admin y editor | A quién y desde cuándo; anotar que volvió |
+| Importar el Excel | admin | Sube el .xlsx o el CSV, muestra qué cambia y recién después lo aplica |
+| Contenido | admin | Los textos en Markdown con vista previa y versiones, los datos de contacto, la foto, el CV y las imágenes |
+| Escritos | admin | Subir PDF y presentaciones, editarlos, ocultarlos o borrarlos |
+| Personas | admin | Invitar con un link de un solo uso, anular invitaciones, quitar el acceso |
+| Seguridad | todos | Llaves, respaldo, códigos de recuperación, sesiones; el registro de accesos (admin) |
 
 ## Dónde está cada cosa
 

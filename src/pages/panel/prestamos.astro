@@ -1,0 +1,55 @@
+---
+import Panel from '../../layouts/Panel.astro';
+import Icono from '../../components/Icono.astro';
+import { devolver, editarPrestamo, prestamosAbiertos, validarFecha } from '../../lib/biblioteca.ts';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../lib/acceso/web.ts';
+import { fechaCorta } from '../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'verPrestamos')) return noPermitido();
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarLibros');
+	if (f instanceof Response) return f;
+	const prestamo = Number(f.get('prestamo'));
+	if (f.get('accion') === 'guardar') {
+		if (editarPrestamo(prestamo, String(f.get('a_quien') || ''), validarFecha(f.get('desde')), null)) return despuesDe('/panel/prestamos', 'Guardado.');
+		error = 'No se pudo guardar: escribí a quién se lo prestaste.';
+	} else if (f.get('accion') === 'volvio') {
+		if (devolver(prestamo)) return despuesDe('/panel/prestamos', 'Anotado: el libro volvió.');
+		error = 'Ese préstamo ya estaba cerrado.';
+	}
+}
+
+const lista = prestamosAbiertos();
+const sinAnotar = lista.filter((p) => !p.a_quien).length;
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo="Préstamos" seccion="prestamos">
+	<div class="panel__cabeza"><div><p class="volanta">Préstamos</p><h1 class="titulo-pagina">Fuera de <em>casa</em></h1></div></div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+	<p class="caja__nota">{lista.length} {lista.length === 1 ? 'libro prestado' : 'libros prestados'}{sinAnotar > 0 && ` · ${sinAnotar} sin anotar a quién (vienen del sitio anterior)`}. A quién se prestó lo ven solo las personas con acceso al panel.</p>
+
+	{lista.length === 0 ? <section class="caja"><p class="caja__nota">No hay libros prestados.</p></section> : (
+		<section class="caja">
+			<ul class="renglones prestamos">
+				{lista.map((p) => (
+					<li class="prestamo">
+						<div class="prestamo__libro"><b><a href={`/panel/biblioteca/${p.libro_id}`}>{p.titulo}</a></b><small>{p.autor}{p.desde && ` · desde el ${fechaCorta(p.desde)}`}</small></div>
+						<form method="post" class="prestamo__form">
+							<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="guardar"><input type="hidden" name="prestamo" value={p.id}>
+							<label class="campo"><span>A quién</span><input class={`entrada ${p.a_quien ? '' : 'entrada--falta'}`} name="a_quien" value={p.a_quien} maxlength="120" required placeholder="Sin anotar"></label>
+							<label class="campo"><span>Desde</span><input class="entrada" type="date" name="desde" value={p.desde ?? ''}></label>
+							<button class="boton boton--secundario boton--chico" type="submit">Guardar</button>
+						</form>
+						<form method="post">
+							<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="volvio"><input type="hidden" name="prestamo" value={p.id}>
+							<button class="boton boton--chico" type="submit"><Icono nombre="devolver" />Volvió</button>
+						</form>
+					</li>
+				))}
+			</ul>
+		</section>
+	)}
+</Panel>

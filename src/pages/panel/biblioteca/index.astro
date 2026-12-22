@@ -1,0 +1,82 @@
+---
+import Panel from '../../../layouts/Panel.astro';
+import Icono from '../../../components/Icono.astro';
+import CamposLibro from '../../../components/panel/CamposLibro.astro';
+import { buscarLibros, crearLibro, restaurarLibro, validarLibro } from '../../../lib/biblioteca.ts';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acceso/web.ts';
+import { fechaCorta } from '../../../lib/texto.ts';
+import { claseColor } from '../../../lib/lomos.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'editarLibros')) return noPermitido();
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarLibros');
+	if (f instanceof Response) return f;
+	if (f.get('accion') === 'crear') {
+		const d = validarLibro(f);
+		if (d.ok) {
+			crearLibro(d.valor, u.id, String(f.get('prestado_a') || ''));
+			return despuesDe(f.get('otro') ? '/panel/biblioteca?otro=1' : '/panel/biblioteca', `Agregado: «${d.valor.titulo}». Ya se ve en el estante.`);
+		}
+		error = d.error;
+	} else if (f.get('accion') === 'restaurar') {
+		if (restaurarLibro(Number(f.get('id')), u.id)) return despuesDe('/panel/biblioteca', 'Listo, el libro volvió a la biblioteca.');
+		error = 'Ese libro no estaba borrado.';
+	}
+}
+
+const q = (Astro.url.searchParams.get('q') || '').slice(0, 100);
+const borrados = Astro.url.searchParams.get('ver') === 'borrados';
+const lista = buscarLibros(q, { borrados, limite: q ? 100 : 40 });
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo="Biblioteca" seccion="biblioteca">
+	<div class="panel__cabeza">
+		<div><p class="volanta">Biblioteca</p><h1 class="titulo-pagina">Los <em>libros</em></h1></div>
+		{puede(u, 'importarExcel') && <a class="boton boton--secundario" href="/panel/biblioteca/importar"><Icono nombre="subir" />Importar el Excel</a>}
+	</div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+
+	<section class="caja" id="cargar">
+		<h2 class="caja__titulo">Cargar un libro</h2>
+		<form method="post" class="formulario">
+			<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="crear">
+			<CamposLibro conPrestamo />
+			<div class="formulario__acciones">
+				<button class="boton" type="submit">Guardar libro</button>
+				<button class="boton boton--secundario" type="submit" name="otro" value="1">Guardar y cargar otro</button>
+			</div>
+		</form>
+	</section>
+
+	<section class="caja">
+		<div class="caja__cabeza">
+			<h2 class="caja__titulo">{borrados ? 'Borrados' : q ? `Resultados para «${q}»` : 'Los últimos cargados o editados'}</h2>
+			<a class="enlace-flecha" href={borrados ? '/panel/biblioteca' : '/panel/biblioteca?ver=borrados'}>{borrados ? 'Volver a la biblioteca' : 'Ver los borrados'}</a>
+		</div>
+		<form method="get" class="buscador-panel" role="search">
+			{borrados && <input type="hidden" name="ver" value="borrados">}
+			<label class="buscador__caja"><Icono nombre="lupa" /><span class="solo-lector">Buscar</span><input class="entrada" type="search" name="q" value={q} placeholder="Título, autor o editorial" maxlength="100"></label>
+			<button class="boton boton--secundario" type="submit">Buscar</button>
+		</form>
+		{lista.length === 0 ? <p class="caja__nota">{borrados ? 'No hay libros borrados.' : 'No hay libros con esa búsqueda.'}</p> : (
+			<ul class="renglones">
+				{lista.map((l) => (
+					<li class="renglon">
+						<span class={`lomo-mini ${claseColor({ ...l, prestado: !!l.prestamo }, 'decada')}`} />
+						<span class="renglon__texto">
+							<b><a href={`/panel/biblioteca/${l.id}`}>{l.titulo}</a></b>
+							<small>{[l.autor, l.editorial, l.anio, l.pais].filter(Boolean).join(' · ')}{l.prestamo && ` · prestado${l.prestamo.a_quien ? ` a ${l.prestamo.a_quien}` : ''}`}{borrados && l.borrado_en && ` · borrado el ${fechaCorta(l.borrado_en)}`}</small>
+						</span>
+						{borrados ? (
+							<form method="post"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="restaurar"><input type="hidden" name="id" value={l.id}>
+							<button class="boton boton--secundario boton--chico" type="submit">Restaurar</button></form>
+						) : <a class="boton boton--secundario boton--chico" href={`/panel/biblioteca/${l.id}`}>Editar</a>}
+					</li>
+				))}
+			</ul>
+		)}
+	</section>
+</Panel>

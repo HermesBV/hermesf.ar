@@ -1,0 +1,119 @@
+---
+import Panel from '../../layouts/Panel.astro';
+import Icono from '../../components/Icono.astro';
+import Contenidos from '../../components/panel/Contenidos.astro';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../lib/acceso/web.ts';
+import { cv } from '../../lib/contenido.ts';
+import { borrarEntrada, borrarSeccion, crearEntrada, crearSeccion, editarEntrada, mover, renombrarSeccion, validarEntrada } from '../../lib/edicion.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'editarContenido')) return noPermitido();
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'editarContenido');
+	if (f instanceof Response) return f;
+	const id = Number(f.get('id'));
+	switch (f.get('accion')) {
+		case 'entrada-crear': {
+			const d = validarEntrada(f);
+			if (d.ok) { crearEntrada(Number(f.get('seccion')), d.valor); return despuesDe('/panel/cv', 'Agregada.'); }
+			error = d.error; break;
+		}
+		case 'entrada-editar': {
+			const d = validarEntrada(f);
+			if (d.ok && editarEntrada(id, d.valor)) return despuesDe('/panel/cv', 'Guardado.');
+			error = d.ok ? 'Esa entrada no está.' : d.error; break;
+		}
+		case 'entrada-borrar':
+			if (borrarEntrada(id)) return despuesDe('/panel/cv', 'Borrada.');
+			error = 'Esa entrada no está.'; break;
+		case 'entrada-arriba': case 'entrada-abajo':
+			mover('cv_entradas', id, f.get('accion') === 'entrada-arriba' ? 'arriba' : 'abajo');
+			return despuesDe('/panel/cv', 'Listo, cambió el orden.');
+		case 'seccion-crear': {
+			const r = crearSeccion(String(f.get('titulo') || ''));
+			if (r.ok) return despuesDe('/panel/cv', 'Sección agregada.');
+			error = r.error; break;
+		}
+		case 'seccion-renombrar':
+			if (renombrarSeccion(id, String(f.get('titulo') || ''))) return despuesDe('/panel/cv', 'Guardado.');
+			error = 'El título de la sección no puede quedar vacío.'; break;
+		case 'seccion-borrar':
+			if (borrarSeccion(id)) return despuesDe('/panel/cv', 'Sección borrada, con sus entradas.');
+			error = 'Esa sección no está.'; break;
+		case 'seccion-arriba': case 'seccion-abajo':
+			mover('cv_secciones', id, f.get('accion') === 'seccion-arriba' ? 'arriba' : 'abajo');
+			return despuesDe('/panel/cv', 'Listo, cambió el orden.');
+	}
+}
+
+const secciones = cv();
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo="CV" seccion="contenido">
+	<div class="panel__cabeza">
+		<div><p class="volanta">Contenido</p><h1 class="titulo-pagina">El <em>CV</em></h1></div>
+		<a class="boton boton--secundario" href="/cv">Ver en el sitio</a>
+	</div>
+	<Contenidos actual="cv" />
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+
+	{secciones.map((s, i) => (
+		<section class="caja" id={`s${s.id}`}>
+			<div class="caja__cabeza">
+				<form method="post" class="fila-en-linea">
+					<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="seccion-renombrar"><input type="hidden" name="id" value={s.id}>
+					<label><span class="solo-lector">Título de la sección</span><input class="entrada entrada--sutil caja__titulo" name="titulo" value={s.titulo} maxlength="100" required></label>
+				</form>
+				<div class="acciones-chicas">
+					{i > 0 && <form method="post"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="seccion-arriba"><input type="hidden" name="id" value={s.id}><button class="boton-icono" type="submit" aria-label={`Subir «${s.titulo}»`}><Icono nombre="arriba" /></button></form>}
+					{i < secciones.length - 1 && <form method="post"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="seccion-abajo"><input type="hidden" name="id" value={s.id}><button class="boton-icono" type="submit" aria-label={`Bajar «${s.titulo}»`}><Icono nombre="abajo" /></button></form>}
+					<form method="post" data-confirmar={`¿Borrar la sección «${s.titulo}» con sus ${s.entradas.length} entradas?`}><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="seccion-borrar"><input type="hidden" name="id" value={s.id}><button class="boton-icono" type="submit" aria-label={`Borrar «${s.titulo}»`}><Icono nombre="papelera" /></button></form>
+				</div>
+			</div>
+			<ul class="renglones">
+				{s.entradas.map((e, j) => (
+					<li class="entrada-cv" id={`e${e.id}`}>
+						<details>
+							<summary><b>{e.titulo || e.detalle_md.slice(0, 60)}</b><small>{[e.lugar, e.periodo].filter(Boolean).join(' · ')}</small></summary>
+							<form method="post" class="formulario">
+								<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="entrada-editar"><input type="hidden" name="id" value={e.id}>
+								<label class="campo"><span>Título</span><input class="entrada" name="titulo" value={e.titulo} maxlength="200"></label>
+								<label class="campo campo--mitad"><span>Lugar</span><input class="entrada" name="lugar" value={e.lugar} maxlength="200"></label>
+								<label class="campo campo--mitad"><span>Período</span><input class="entrada" name="periodo" value={e.periodo} maxlength="80" placeholder="2025 – actualidad"></label>
+								<label class="campo"><span>Detalle (Markdown de una línea)</span><textarea class="entrada entrada--area" name="detalle_md" rows="2" maxlength="2000">{e.detalle_md}</textarea></label>
+								<div class="formulario__acciones"><button class="boton boton--chico" type="submit">Guardar</button></div>
+							</form>
+						</details>
+						<div class="acciones-chicas">
+							{j > 0 && <form method="post"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="entrada-arriba"><input type="hidden" name="id" value={e.id}><button class="boton-icono" type="submit" aria-label="Subir"><Icono nombre="arriba" /></button></form>}
+							{j < s.entradas.length - 1 && <form method="post"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="entrada-abajo"><input type="hidden" name="id" value={e.id}><button class="boton-icono" type="submit" aria-label="Bajar"><Icono nombre="abajo" /></button></form>}
+							<form method="post" data-confirmar="¿Borrar esta entrada?"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="entrada-borrar"><input type="hidden" name="id" value={e.id}><button class="boton-icono" type="submit" aria-label="Borrar"><Icono nombre="papelera" /></button></form>
+						</div>
+					</li>
+				))}
+			</ul>
+			<details>
+				<summary class="enlace-flecha">Agregar a «{s.titulo}»</summary>
+				<form method="post" class="formulario">
+					<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="entrada-crear"><input type="hidden" name="seccion" value={s.id}>
+					<label class="campo"><span>Título</span><input class="entrada" name="titulo" maxlength="200"></label>
+					<label class="campo campo--mitad"><span>Lugar</span><input class="entrada" name="lugar" maxlength="200"></label>
+					<label class="campo campo--mitad"><span>Período</span><input class="entrada" name="periodo" maxlength="80"></label>
+					<label class="campo"><span>Detalle</span><textarea class="entrada entrada--area" name="detalle_md" rows="2" maxlength="2000"></textarea></label>
+					<div class="formulario__acciones"><button class="boton boton--chico" type="submit">Agregar</button></div>
+				</form>
+			</details>
+		</section>
+	))}
+
+	<section class="caja">
+		<h2 class="caja__titulo">Sección nueva</h2>
+		<form method="post" class="fila-en-linea">
+			<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="seccion-crear">
+			<label class="campo"><span class="solo-lector">Título</span><input class="entrada" name="titulo" maxlength="100" required placeholder="Por ejemplo: Premios"></label>
+			<button class="boton boton--secundario" type="submit"><Icono nombre="mas" />Agregar sección</button>
+		</form>
+	</section>
+</Panel>
