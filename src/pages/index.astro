@@ -7,15 +7,17 @@ import { ajuste, contacto, foto, leyendo, libros, obras, pagina, paises, urlObra
 import { markdown } from '../lib/markdown.ts';
 import { srcset } from '../lib/media.ts';
 import { fechaObra } from '../lib/texto.ts';
+import { SERIES_MACRO } from '../lib/enlaces.ts';
 
 const inicio = pagina('inicio');
 const retrato = foto();
 const todos = libros();
 const escritos = obras(['escrito', 'informe']);
 const presentaciones = obras(['presentacion']);
-const ultimo = escritos[0];
+// El último escrito es siempre uno propio, nunca una colaboración (directriz de Hermes, docs/directrices-hermes.md).
+const ultimo = escritos.find((o) => o.rol === 'autor');
+const recientes = escritos.filter((o) => o !== ultimo).slice(0, 4);
 const leo = leyendo();
-const informes = escritos.filter((o) => o.tipo === 'informe');
 const c = contacto();
 const muestra = todos.filter((_, i) => i % 7 === 3).slice(0, 40);
 const nombre = (inicio?.titulo || 'Hermes Fernández').split(' ');
@@ -35,7 +37,7 @@ const nombre = (inicio?.titulo || 'Hermes Fernández').split(' ');
 					<h1 class="celda__nombre">{nombre[0]} <em>{nombre.slice(1).join(' ')}</em></h1>
 				</div>
 				<div class="portada__bajada prosa" set:html={markdown(inicio?.cuerpo_md || '')} />
-				<div class="portada__contacto"><a class="boton" href="/cv">Ver el CV</a><a class="boton boton--secundario" href="/escritos">Escritos</a></div>
+				<div class="portada__contacto"><a class="boton" href="/cv">CV</a><a class="boton boton--secundario" href="/escritos">Escritos</a></div>
 			</div>
 
 			{ultimo && (
@@ -63,10 +65,10 @@ const nombre = (inicio?.titulo || 'Hermes Fernández').split(' ');
 				</a>
 			)}
 
-			<a class="celda celda--dat" href="/escritos#informes">
-				<p class="volanta">Coyuntura macro · IIEP</p>
-				<p class="dato-grande cifra">{informes.length}<small> informes</small></p>
-				<p class="celda__meta">Mensuales, desde {informes.at(-1) ? fechaObra(informes.at(-1)!.fecha).toLowerCase() : ''}</p>
+			<a class="celda celda--dat" href={SERIES_MACRO} rel="noopener">
+				<div class="celda__pie celda__pie--arriba"><p class="volanta">IIEP · FCE-UBA</p><span class="celda__flecha"><Icono nombre="externo" /></span></div>
+				<h2 class="celda__titulo celda__titulo--grande">Series Macro</h2>
+				<p class="celda__meta celda__meta--abajo">Datos de la macro argentina</p>
 			</a>
 
 			<a class="celda celda--bib" href="/vbiblioteca">
@@ -78,7 +80,7 @@ const nombre = (inicio?.titulo || 'Hermes Fernández').split(' ');
 			<div class="celda celda--con">
 				<p class="volanta">Escribime</p>
 				<ul class="contacto-lista">
-					{c.correo && <li><a href={`mailto:${c.correo}`}>Correo</a></li>}
+					{c.correo && <li><a href={`mailto:${c.correo}`}>Email</a></li>}
 					{c.linkedin && <li><a href={c.linkedin} rel="me noopener">LinkedIn</a></li>}
 					{c.github && <li><a href={c.github} rel="me noopener">GitHub</a></li>}
 				</ul>
@@ -87,7 +89,7 @@ const nombre = (inicio?.titulo || 'Hermes Fernández').split(' ');
 
 		<section class="bloque">
 			<div class="bloque__cabeza"><h2 class="titulo-seccion">Escritos recientes</h2><a class="enlace-flecha" href="/escritos">Todos los escritos</a></div>
-			<ListaObras lista={escritos.slice(1, 5)} />
+			<ListaObras lista={recientes} />
 		</section>
 
 		{presentaciones.length > 0 && (

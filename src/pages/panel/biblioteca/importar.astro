@@ -49,7 +49,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 
 	{!plan ? (
 		<section class="caja">
-			<p class="caja__nota">Subí el Excel de la biblioteca (el mismo de siempre, con las columnas Titulo, Autor, Editorial, Anio, Pais y Prestado) o su CSV. Antes de cambiar nada, te muestro qué libros son nuevos, cuáles cambiaron y cuáles no están en el archivo.</p>
+			<p class="caja__nota">El Excel de siempre (.xlsx) o su CSV. Antes de aplicar, ves qué cambia.</p>
 			<form method="post" enctype="multipart/form-data" class="formulario">
 				<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="comparar">
 				<label class="soltar campo">

@@ -264,6 +264,37 @@ describe('la edición del contenido, solo para el admin', () => {
 	});
 });
 
+describe('los cambios que pidió Hermes', () => {
+	it('el gráfico de la vBiblioteca sigue al color elegido', async () => {
+		const porDecada = await (await pedir('/vbiblioteca')).text();
+		const porPais = await (await pedir('/vbiblioteca?color=pais')).text();
+		expect(porDecada).toContain('aria-label="Libros por década de edición"');
+		expect(porPais).toContain('aria-label="Libros por país"');
+		expect(porPais).toMatch(/title="Argentina: \d+"/);
+		expect(porDecada).not.toMatch(/title="Argentina/);
+	});
+
+	it('los títulos de la tabla ordenan, y otro clic invierte', async () => {
+		const html = await (await pedir('/vbiblioteca?modo=lista&orden=anio')).text();
+		expect(html).toMatch(/<th aria-sort="ascending"><a class="orden" href="\/vbiblioteca\?modo=lista&amp;orden=anio&amp;dir=desc"/);
+	});
+
+	it('la ficha de un libro lleva un mail listo para pedirlo, con el hueco para «Soy ____»', async () => {
+		const id = (db().prepare('SELECT id FROM libros LIMIT 1').get() as { id: number }).id;
+		db().prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES ('contacto', ?)").run(JSON.stringify({ correo: 'hermes@ejemplo.com', linkedin: '', github: '' }));
+		db().prepare("UPDATE meta SET valor = CAST(valor AS INTEGER) + 1 WHERE clave = 'version_contenido'").run();
+		const html = await (await pedir(`/vbiblioteca/${id}`)).text();
+		const mailto = html.match(/href="(mailto:[^"]+)"/)?.[1].replace(/&amp;/g, '&');
+		expect(mailto).toBeTruthy();
+		const cuerpo = decodeURIComponent(new URL(mailto!).searchParams.get('body') || '');
+		expect(cuerpo).toBe('Hola Hermes, quiero pedirte prestado el libro "Rayuela" de Cortázar, J. cuando vuelva. Soy ____.');
+	});
+
+	it('la barra lleva a Series Macro', async () => {
+		expect(await (await pedir('/cv')).text()).toContain('href="https://series.economicas.uba.ar"');
+	});
+});
+
 describe('lo que encontró la revisión de seguridad', () => {
 	it('agregar una llave pide haber confirmado la identidad hace poco', async () => {
 		db().prepare("UPDATE sesiones SET reautenticada_en = '2000-01-01T00:00:00.000Z'").run();

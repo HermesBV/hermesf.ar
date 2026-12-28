@@ -35,7 +35,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 	<section class="caja">
 		<form method="post" enctype="multipart/form-data" class="formulario">
 			<input type="hidden" name="_token" value={token}>
-			<label class="soltar campo"><Icono nombre="imagen" /><b>Elegí una imagen</b><small>JPG, PNG, WebP o AVIF, hasta 40 MB. Se guarda en tres tamaños livianos.</small>
+			<label class="soltar campo"><Icono nombre="imagen" /><b>Elegí una imagen</b><small>JPG, PNG, WebP o AVIF</small>
 				<input type="file" name="imagen" accept="image/jpeg,image/png,image/webp,image/avif" required data-archivo="imagen-elegida"><small id="imagen-elegida" aria-live="polite"></small></label>
 			<div class="formulario__acciones"><button class="boton" type="submit"><Icono nombre="subir" />Subir</button></div>
 		</form>

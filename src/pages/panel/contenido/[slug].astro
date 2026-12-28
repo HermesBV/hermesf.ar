@@ -65,7 +65,7 @@ const DONDE: Record<string, string> = { inicio: '/', escritos: '/escritos', pres
 			<textarea class="editor__fuente" id="cuerpo" name="cuerpo" maxlength={MAX_MARKDOWN} spellcheck="true" rows="16">{cuerpo}</textarea>
 			<div class="editor__vista"><span class="etiqueta-vista">Así se ve en el sitio</span><div class="prosa" data-vista-previa set:html={markdown(cuerpo)} /></div>
 			<div class="editor__pie">
-				<small>Guardado el {fechaHora(p.actualizado_en)} · {p.versiones} {p.versiones === 1 ? 'versión' : 'versiones'}. Para una imagen, subila en «Imágenes» y pegá su línea acá.</small>
+				<small>Guardado el {fechaHora(p.actualizado_en)} · {p.versiones} {p.versiones === 1 ? 'versión' : 'versiones'}</small>
 				<button class="boton boton--chico" type="submit">Guardar y publicar</button>
 			</div>
 		</section>

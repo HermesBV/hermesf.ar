@@ -145,7 +145,7 @@ export const mover = (tabla: 'cv_secciones' | 'cv_entradas', id: number, direcci
 export type TipoObra = 'escrito' | 'informe' | 'presentacion';
 export const TIPOS_OBRA: Record<TipoObra, string> = { escrito: 'Ponencia o trabajo', informe: 'Informe de coyuntura', presentacion: 'Presentación' };
 
-export type DatosObra = { tipo: TipoObra; titulo: string; serie: string; numero: number | null; fecha: string; lugar: string; resumen_md: string; publicada: boolean };
+export type DatosObra = { tipo: TipoObra; titulo: string; serie: string; numero: number | null; fecha: string; lugar: string; resumen_md: string; publicada: boolean; rol: 'autor' | 'colaborador' };
 
 export type ObraPanel = DatosObra & { id: number; slug: string; archivo_id: number | null; nombre_archivo: string | null; extension: string | null; bytes: number | null; minutos_lectura: number | null };
 
@@ -159,10 +159,10 @@ export const validarObra = (f: { get: (k: string) => unknown }): Resultado<Datos
 	const numeroTexto = texto(f.get('numero'), 6);
 	const numero = numeroTexto ? Number(numeroTexto) : null;
 	if (numero !== null && (!Number.isInteger(numero) || numero < 1)) return { ok: false, error: 'El número tiene que ser un entero positivo.' };
-	return { ok: true, valor: { tipo, titulo, serie: texto(f.get('serie'), 200), numero, fecha, lugar: texto(f.get('lugar'), 200), resumen_md: largo(f.get('resumen_md'), 3000), publicada: f.get('publicada') !== null && f.get('publicada') !== undefined && f.get('publicada') !== 'no' } };
+	return { ok: true, valor: { tipo, titulo, serie: texto(f.get('serie'), 200), numero, fecha, lugar: texto(f.get('lugar'), 200), resumen_md: largo(f.get('resumen_md'), 3000), publicada: f.get('publicada') !== null && f.get('publicada') !== undefined && f.get('publicada') !== 'no', rol: f.get('colaboracion') === 'si' ? 'colaborador' : 'autor' } };
 };
 
-const SELECT_OBRA_PANEL = `SELECT o.id, o.slug, o.tipo, o.titulo, o.serie, o.numero, o.fecha, o.lugar, o.resumen_md, o.publicada, o.archivo_id, o.minutos_lectura,
+const SELECT_OBRA_PANEL = `SELECT o.id, o.slug, o.tipo, o.titulo, o.serie, o.numero, o.fecha, o.lugar, o.resumen_md, o.publicada, o.rol, o.archivo_id, o.minutos_lectura,
 	a.nombre AS nombre_archivo, a.extension, a.bytes FROM obras o LEFT JOIN archivos a ON a.id = o.archivo_id`;
 
 type FilaObra = Omit<ObraPanel, 'publicada'> & { publicada: number };
@@ -198,9 +198,9 @@ export const crearObra = (d: DatosObra, archivo: Archivo | null): number => {
 	const minutos = archivo ? minutosDeLectura(archivo) : null;
 	return escribirContenido((b) => {
 		const base = d.tipo === 'informe' && d.numero ? `informe-coyuntura-${d.numero}` : slugDe(d.titulo) || 'obra';
-		return Number(b.prepare(`INSERT INTO obras (slug, tipo, titulo, serie, numero, fecha, lugar, resumen_md, archivo_id, minutos_lectura, publicada)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(slugLibre(base), d.tipo, d.titulo, d.serie, d.numero, d.fecha, d.lugar, d.resumen_md,
-			archivo?.id ?? null, minutos, d.publicada ? 1 : 0).lastInsertRowid);
+		return Number(b.prepare(`INSERT INTO obras (slug, tipo, titulo, serie, numero, fecha, lugar, resumen_md, archivo_id, minutos_lectura, publicada, rol)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(slugLibre(base), d.tipo, d.titulo, d.serie, d.numero, d.fecha, d.lugar, d.resumen_md,
+			archivo?.id ?? null, minutos, d.publicada ? 1 : 0, d.rol).lastInsertRowid);
 	});
 };
 
@@ -208,8 +208,8 @@ export const crearObra = (d: DatosObra, archivo: Archivo | null): number => {
 export const editarObra = (id: number, d: DatosObra, archivo: Archivo | null): boolean => {
 	const minutos = archivo ? minutosDeLectura(archivo) : null;
 	return escribirContenido((b) => {
-		const cambios = b.prepare(`UPDATE obras SET tipo = ?, titulo = ?, serie = ?, numero = ?, fecha = ?, lugar = ?, resumen_md = ?, publicada = ?, actualizada_en = ? WHERE id = ?`)
-			.run(d.tipo, d.titulo, d.serie, d.numero, d.fecha, d.lugar, d.resumen_md, d.publicada ? 1 : 0, ahora(), id).changes;
+		const cambios = b.prepare(`UPDATE obras SET tipo = ?, titulo = ?, serie = ?, numero = ?, fecha = ?, lugar = ?, resumen_md = ?, publicada = ?, rol = ?, actualizada_en = ? WHERE id = ?`)
+			.run(d.tipo, d.titulo, d.serie, d.numero, d.fecha, d.lugar, d.resumen_md, d.publicada ? 1 : 0, d.rol, ahora(), id).changes;
 		if (cambios && archivo) b.prepare('UPDATE obras SET archivo_id = ?, minutos_lectura = ? WHERE id = ?').run(archivo.id, minutos, id);
 		return cambios === 1;
 	});

@@ -14,7 +14,11 @@
 		"test": "vitest run",
 		"test:todo": "npm run build && vitest run",
 		"importar": "node scripts/importar-legado.ts",
-		"admin:invitar": "node scripts/invitar-admin.ts"
+		"admin:invitar": "node scripts/invitar-admin.ts",
+		"informes": "node scripts/informes.ts",
+		"informes:ver": "node scripts/informes.ts --ver",
+		"alertas:probar": "node scripts/alertar.ts --probar",
+		"vigilar": "node scripts/vigilar.ts"
 	},
 	"dependencies": {
 		"@astrojs/node": "11.1.15",
@@ -24,6 +28,7 @@
 		"astro": "7.4.14",
 		"better-sqlite3": "13.2.0",
 		"marked": "18.4.0",
+		"nodemailer": "10.6.7",
 		"otpauth": "9.6.0",
 		"qrcode": "1.5.4",
 		"sanitize-html": "2.18.2",
@@ -31,6 +36,7 @@
 	},
 	"devDependencies": {
 		"@types/better-sqlite3": "9.6.0",
+		"@types/nodemailer": "8.0.2",
 		"@types/qrcode": "1.5.6",
 		"@types/sanitize-html": "2.16.2",
 		"typescript": "7.0.2",

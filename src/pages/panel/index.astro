@@ -60,7 +60,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 				</form>
 			</section>
 			<section class="caja">
-				<div class="caja__cabeza"><h2 class="caja__titulo">Préstamos abiertos</h2><span class="caja__nota">Solo se ven en el panel</span></div>
+				<div class="caja__cabeza"><h2 class="caja__titulo">Préstamos abiertos</h2></div>
 				{sinAnotar > 0 && <p class="aviso aviso--alerta">{sinAnotar} préstamos del sitio anterior no dicen a quién. <a href="/panel/prestamos">Completalos</a></p>}
 				<ul class="renglones">
 					{prestamos.slice(0, 6).map((p) => (

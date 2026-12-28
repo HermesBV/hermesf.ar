@@ -29,6 +29,22 @@ npm run build
 NODE_ENV=production HERMESFAR_CLAVE=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))") npm start
 ```
 
+**Lo que pidió Hermes** (los textos, cómo se marcan las colaboraciones, el scraper, las alertas): en
+`docs/directrices-hermes.md`. Leelo antes de cambiar textos o comportamientos.
+
+**Los informes del IIEP:**
+- `npm run informes:ver` muestra qué informes nuevos hay en la página del IIEP, sin tocar nada;
+- `npm run informes` los baja, los verifica y los publica.
+
+En el VPS lo hace solo un timer, una vez por mes.
+
+**Las alertas:**
+- `npm run alertas:probar` manda una prueba por los canales configurados (`docs/alertas.md`);
+- `npm run vigilar` corre una vez la vigilancia.
+
+**Una base que ya existía** (la de desarrollo, por ejemplo) se pone al día con los textos del 28/12/2026 con
+`node scripts/aplicar-cambios-2812.ts`.
+
 ## Las variables de entorno
 
 | Variable | Qué es | En local |

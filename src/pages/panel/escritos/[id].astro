@@ -49,11 +49,11 @@ const token = Astro.locals.sesion!.tokenFormularios;
 			<CamposObra obra={o} archivoActual={o.nombre_archivo} />
 			<div class="formulario__acciones"><button class="boton" type="submit">Guardar</button></div>
 		</form>
-		<p class="caja__nota">La dirección pública no cambia aunque cambies el título: {publica ?? `(oculta) /${o.tipo === 'presentacion' ? 'presentaciones' : 'escritos'}/${o.slug}`}.{o.minutos_lectura && ` · ${o.minutos_lectura} minutos de lectura.`}</p>
+		<p class="caja__nota">{publica ?? `(oculta) /${o.tipo === 'presentacion' ? 'presentaciones' : 'escritos'}/${o.slug}`}{o.minutos_lectura && ` · ${o.minutos_lectura} min de lectura`}</p>
 	</section>
 	<section class="caja">
 		<h2 class="caja__titulo">Borrar</h2>
-		<p class="caja__nota">Sale del sitio. Si querés que deje de verse sin borrarlo, destildá «Publicada».</p>
+		<p class="caja__nota">Para que deje de verse sin borrarlo, destildá «Publicada».</p>
 		<form method="post" data-confirmar={`¿Borrar «${o.titulo}»?`}><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="borrar">
 			<button class="boton boton--peligro" type="submit"><Icono nombre="papelera" />Borrar</button></form>
 	</section>

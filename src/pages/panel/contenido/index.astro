@@ -44,7 +44,6 @@ const token = Astro.locals.sesion!.tokenFormularios;
 
 	<section class="caja">
 		<h2 class="caja__titulo">Textos</h2>
-		<p class="caja__nota">Se escriben en Markdown, con vista previa. Cada vez que guardás queda una versión, por si querés volver atrás.</p>
 		<ul class="renglones">
 			{textos.map((t) => (
 				<li class="renglon">
@@ -63,10 +62,9 @@ const token = Astro.locals.sesion!.tokenFormularios;
 				<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="ajustes">
 				<label class="campo"><span>La línea de arriba de tu nombre</span><input class="entrada" name="volanta" maxlength="120" value={ajuste('volanta') ?? ''}></label>
 				<label class="campo campo--mitad"><span>Ciudad (en el CV)</span><input class="entrada" name="ciudad" maxlength="80" value={ajuste('ciudad') ?? ''}></label>
-				<label class="campo campo--mitad"><span>Correo</span><input class="entrada" name="correo" type="email" maxlength="120" value={c.correo}></label>
+				<label class="campo campo--mitad"><span>Email</span><input class="entrada" name="correo" type="email" maxlength="120" value={c.correo}></label>
 				<label class="campo campo--mitad"><span>LinkedIn</span><input class="entrada" name="linkedin" type="url" maxlength="200" value={c.linkedin} placeholder="https://"></label>
 				<label class="campo campo--mitad"><span>GitHub</span><input class="entrada" name="github" type="url" maxlength="200" value={c.github} placeholder="https://"></label>
-				<p class="caja__nota campo">El teléfono no se publica.</p>
 				<div class="formulario__acciones"><button class="boton" type="submit">Guardar</button></div>
 			</form>
 		</section>

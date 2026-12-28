@@ -8,7 +8,10 @@ const id = /^\d{1,7}$/.test(Astro.params.id || '') ? Number(Astro.params.id) : 0
 const l = id ? libro(id) : null;
 if (!l) return new Response(null, { status: 404 });
 const c = contacto();
-const asunto = encodeURIComponent(`vBiblioteca: ${l.titulo}`);
+// Pedir el libro: un mail con el asunto y el cuerpo listos, y un hueco para que la persona diga quién es
+// (directriz de Hermes, docs/directrices-hermes.md).
+const cuerpo = `Hola Hermes, quiero pedirte prestado el libro "${l.titulo}"${l.autor ? ` de ${l.autor}` : ''}${l.prestado ? ' cuando vuelva' : ''}. Soy ____.`;
+const pedir = c.correo ? `mailto:${c.correo}?subject=${encodeURIComponent(`vBiblioteca: ${l.titulo}`)}&body=${encodeURIComponent(cuerpo)}` : null;
 ---
 <Base titulo={`${l.titulo} · vBiblioteca`} seccion="vbiblioteca" descripcion={`${l.titulo}, de ${l.autor}. ${l.editorial}${l.anio ? `, ${l.anio}` : ''}. En la biblioteca de Hermes Fernández.`}>
 	<main class="envoltura ficha-pagina">
@@ -28,10 +31,11 @@ const asunto = encodeURIComponent(`vBiblioteca: ${l.titulo}`);
 					<dt>País</dt><dd>{l.pais || '—'}</dd>
 					<dt>Estado</dt><dd>{l.prestado ? <span class="estado estado--prestado">Prestado</span> : <span class="estado estado--casa">En casa</span>}</dd>
 				</dl>
-				<p class="ficha__nota">
-					{l.prestado ? 'Está prestado. Si lo querés leer, escribime y te aviso cuando vuelva.' : '¿Te interesa? Escribime y vemos.'}
-					{c.correo && <> <a href={`mailto:${c.correo}?subject=${asunto}`}>{c.correo}</a></>}
-				</p>
+				{pedir && (
+					<p class="ficha__pedir">
+						<a class="boton" href={pedir}>{l.prestado ? 'Pedímelo para cuando vuelva' : 'Pedímelo'}</a>
+					</p>
+				)}
 			</div>
 		</article>
 	</main>

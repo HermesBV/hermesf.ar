@@ -71,7 +71,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 				<h2 class="caja__titulo">Préstamo</h2>
 				{l.prestamo ? (
 					<>
-						<p class="caja__nota">Prestado{l.prestamo.a_quien ? '' : ' (falta anotar a quién)'}. En el sitio público dice solo «Prestado».</p>
+						{!l.prestamo.a_quien && <p class="caja__nota">Falta anotar a quién.</p>}
 						<form method="post" class="formulario">
 							<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="editar-prestamo"><input type="hidden" name="prestamo" value={l.prestamo.id}>
 							<label class="campo campo--mitad"><span>A quién</span><input class="entrada" name="a_quien" maxlength="120" value={l.prestamo.a_quien} required></label>
@@ -115,7 +115,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 			{!l.borrado_en && (
 				<section class="caja">
 					<h2 class="caja__titulo">Borrar</h2>
-					<p class="caja__nota">Sale del sitio y del panel. Se puede restaurar desde «Ver los borrados».</p>
+					<p class="caja__nota">Se puede restaurar.</p>
 					<form method="post" data-confirmar={`¿Borrar «${l.titulo}»?`}><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="borrar">
 						<button class="boton boton--peligro" type="submit"><Icono nombre="papelera" />Borrar el libro</button>
 					</form>

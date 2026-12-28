@@ -18,4 +18,5 @@ const { obra = { tipo: 'escrito', publicada: true }, archivoObligatorio = false,
 	<input class="entrada" type="file" name="archivo" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" required={archivoObligatorio} data-archivo="archivo-obra">
 	<small id="archivo-obra">{archivoActual ? `Ahora: ${archivoActual}. Dejalo vacío para no cambiarlo.` : 'PDF o PPTX, hasta 40 MB.'}</small>
 </label>
-<label class="casilla campo"><input type="checkbox" name="publicada" value="si" checked={obra.publicada !== false}> Publicada (si no, queda guardada pero no se ve en el sitio)</label>
+<label class="casilla campo"><input type="checkbox" name="colaboracion" value="si" checked={obra.rol === 'colaborador' || (!obra.rol && obra.tipo === 'informe')}> Participé como colaborador</label>
+<label class="casilla campo"><input type="checkbox" name="publicada" value="si" checked={obra.publicada !== false}> Publicada</label>

@@ -10,7 +10,7 @@ import { buscarLibros, borrarLibro, crearLibro, devolver, editarLibro, editarPre
 import { aplicar, comparar } from '../src/lib/importacion.ts';
 import { leerCsv, leerPlanilla, leerXlsx } from '../src/lib/planillas.ts';
 import { crearEntrada, crearSeccion, crearObra, editarObra, guardarAjustes, guardarPagina, mover, obraPanel, restaurarVersion, validarObra, versiones } from '../src/lib/edicion.ts';
-import { contacto, cv, filtrarLibros, libros, obra, pagina } from '../src/lib/contenido.ts';
+import { contacto, cv, filtrarLibros, libros, obra, obras, pagina } from '../src/lib/contenido.ts';
 import { markdown } from '../src/lib/markdown.ts';
 import { reconocerTipo } from '../src/lib/media.ts';
 import { armarXlsx } from './xlsx.ts';
@@ -161,6 +161,43 @@ describe('la edición del contenido', () => {
 		expect(editarObra(id, { ...d.valor, titulo: 'Otro título', publicada: false }, null)).toBe(true);
 		expect(obraPanel(id)?.slug).toBe('informe-coyuntura-17');
 		expect(obra('informe-coyuntura-17')).toBeNull();
+	});
+});
+
+describe('el orden de la vBiblioteca', () => {
+	it('ordena por cualquier columna, en los dos sentidos, con lo vacío siempre al final', () => {
+		const datos = [
+			{ titulo: 'B', autor: 'Zeta, A.', editorial: 'Sur', anio: 1990, pais: 'Argentina' },
+			{ titulo: 'A', autor: 'Alfa, B.', editorial: '', anio: null, pais: 'México' },
+			{ titulo: 'C', autor: 'Medio, C.', editorial: 'Emecé', anio: 2001, pais: 'España' },
+		];
+		for (const d of datos) crearLibro({ ...d, notas: '' }, HERMES);
+		const todos = libros();
+		const titulos = (o: Parameters<typeof filtrarLibros>[1]) => filtrarLibros(todos, o).map((l) => l.titulo).join('');
+		expect(titulos({ orden: 'anio' })).toBe('BCA');
+		expect(titulos({ orden: 'anio', dir: 'desc' })).toBe('CBA');
+		expect(titulos({ orden: 'editorial' })).toBe('CBA');
+		expect(titulos({ orden: 'editorial', dir: 'desc' })).toBe('BCA');
+		expect(titulos({ orden: 'titulo', dir: 'desc' })).toBe('CBA');
+		expect(titulos({ orden: 'pais' })).toBe('BCA');
+	});
+});
+
+describe('los textos de Hermes', () => {
+	it('la importación y la actualización usan la descripción y las palabras clave que dictó', async () => {
+		const { DESCRIPCION, VOLANTA, CV_CHASKA } = await import('../src/lib/textos-hermes.ts');
+		expect(DESCRIPCION).toBe("Consultoría de Ciberseguridad en Ch'aska y Coordinador de Datos del área Macro del IIEP (FCE-UBA)");
+		expect(VOLANTA.endsWith('Datos · Ciberseguridad')).toBe(true);
+		expect(CV_CHASKA).toMatchObject({ titulo: 'Consultoría en Ciberseguridad', lugar: "Ch'aska" });
+	});
+
+	it('el último escrito es siempre propio y las colaboraciones se marcan', () => {
+		const ins = db().prepare("INSERT INTO obras (slug, tipo, rol, titulo, fecha) VALUES (?, ?, ?, ?, ?)");
+		ins.run('propio-viejo', 'escrito', 'autor', 'Un escrito propio', '2025');
+		ins.run('informe-coyuntura-20', 'informe', 'colaborador', 'Un informe', '2026-12');
+		const escritos = obras(['escrito', 'informe']);
+		expect(escritos[0].rol).toBe('colaborador');
+		expect(escritos.find((o) => o.rol === 'autor')?.titulo).toBe('Un escrito propio');
 	});
 });
 

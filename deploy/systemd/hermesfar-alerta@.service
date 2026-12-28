@@ -1,0 +1,17 @@
+[Unit]
+Description=Alerta a Hermes: falló %i
+
+# La disparan las otras unidades con OnFailure=hermesfar-alerta@%n.service.
+[Service]
+Type=oneshot
+User=hermesfar
+Group=hermesfar
+WorkingDirectory=/opt/hermesfar/actual
+EnvironmentFile=/etc/hermesfar/env
+Environment=HERMESFAR_DATOS=/var/lib/hermesfar
+ExecStart=/usr/bin/node /opt/hermesfar/actual/scripts/alertar.ts error "Falló %i" "Mirá: journalctl -u %i -n 50"
+ReadWritePaths=/var/lib/hermesfar
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

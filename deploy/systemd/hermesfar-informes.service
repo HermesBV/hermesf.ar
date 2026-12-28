@@ -1,0 +1,20 @@
+[Unit]
+Description=Scraper mensual de los informes de coyuntura del IIEP
+After=network-online.target
+Wants=network-online.target
+OnFailure=hermesfar-alerta@%n.service
+
+[Service]
+Type=oneshot
+User=hermesfar
+Group=hermesfar
+WorkingDirectory=/opt/hermesfar/actual
+EnvironmentFile=/etc/hermesfar/env
+Environment=HERMESFAR_DATOS=/var/lib/hermesfar
+ExecStart=/usr/bin/node /opt/hermesfar/actual/scripts/informes.ts
+UMask=0027
+ReadWritePaths=/var/lib/hermesfar
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

@@ -9,6 +9,11 @@ a private panel. The plan is `docs/plan-v2.md`; the design mockup is `docs/disen
 All content (pages, CV, writings, library) lives in the database, not in the repo: edits from the panel show up on the
 next request because every write bumps `meta.version_contenido` and clears the in-memory page cache.
 
+**Read `docs/directrices-hermes.md` before changing any text, content rule or behavior.** It records what Hermes asked
+for (the exact homepage description, "Email" instead of "Correo", that the latest writing is always his own and never a
+collaboration, how collaborations are marked, less explanatory text, the monthly IIEP scraper that never publishes
+half-done, the alerts). Update it first when Hermes asks for something new.
+
 ## Important Files
 
 - `src/lib/esquema.ts`: database migrations. Never edit a published migration; append a new one.
@@ -17,6 +22,11 @@ next request because every write bumps `meta.version_contenido` and clears the i
 - `src/middleware.ts`: legacy redirects, session, origin check for writes, panel guard, page cache, security headers.
 - `src/styles/identidad.css`: the only place that defines colors, fonts and type sizes.
 - `tests/`: Vitest suites; `tests/llavero.ts` is a software WebAuthn authenticator for tests.
+- `src/lib/informes.ts`, `scripts/informes.ts`: the monthly scraper of the IIEP macro reports (tested against saved
+  pages in `tests/fixtures/iiep/`).
+- `src/lib/alertas.ts`, `scripts/alertar.ts`, `scripts/vigilar.ts`: alerts to Hermes (email, Telegram, Signal) and the
+  5-minute watchdog; see `docs/alertas.md`.
+- `docs/despliegue/receta.md`: the deploy recipe (Vultr VPS, user `hermes` with sudo, `deploy/publicar.sh` from his PC).
 
 ## Local Commands
 

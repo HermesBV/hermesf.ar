@@ -1,11 +1,13 @@
 [Unit]
 Description=Respaldo diario de hermesf.ar (base y media)
+OnFailure=hermesfar-alerta@%n.service
 
 [Service]
 Type=oneshot
 User=hermesfar
 Group=hermesfar
 WorkingDirectory=/opt/hermesfar/actual
+EnvironmentFile=/etc/hermesfar/env
 Environment=HERMESFAR_DATOS=/var/lib/hermesfar
 ExecStart=/usr/bin/node /opt/hermesfar/actual/scripts/respaldo.ts /var/backups/hermesfar
 UMask=0077

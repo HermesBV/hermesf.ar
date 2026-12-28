@@ -4,6 +4,7 @@
  */
 
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
+import { avisarSinEsperar } from '../alertas.ts';
 import { db } from '../db.ts';
 import { tomarDesafio, guardarDesafio } from './desafios.ts';
 import { anotarQuienLaUso, consumirInvitacion, invitacionVigente } from './invitaciones.ts';
@@ -106,6 +107,7 @@ export const terminarInvitacionConLlave = async (desafio: unknown, respuesta: Re
 	})();
 	if (!usuario) { registrar({ evento: 'invitacion-invalida', resultado: 'fallo', origen }); return { ok: false, error: LINK_INVALIDO }; }
 	registrar({ evento: 'invitacion-usada', resultado: 'ok', origen, usuarioId: usuario.id, detalle: `rol ${usuario.rol}, con llave` });
+	avisarSinEsperar({ nivel: 'aviso', asunto: `${usuario.nombre} aceptó una invitación`, detalle: `Ahora puede ${usuario.rol === 'admin' ? 'administrar todo el sitio' : 'editar la biblioteca'}. Si no la invitaste vos, quitale el acceso en Personas.` });
 	return { ok: true, valor: usuario };
 };
 
@@ -150,6 +152,7 @@ export const terminarInvitacionConClave = async (paso: unknown, codigo: unknown,
 	})();
 	if (!cuenta) { registrar({ evento: 'invitacion-invalida', resultado: 'fallo', origen }); return { ok: false, error: LINK_INVALIDO }; }
 	registrar({ evento: 'invitacion-usada', resultado: 'ok', origen, usuarioId: cuenta.usuario.id, detalle: `rol ${cuenta.usuario.rol}, con contraseña y código` });
+	avisarSinEsperar({ nivel: 'aviso', asunto: `${cuenta.usuario.nombre} aceptó una invitación`, detalle: `Ahora puede ${cuenta.usuario.rol === 'admin' ? 'administrar todo el sitio' : 'editar la biblioteca'}. Si no la invitaste vos, quitale el acceso en Personas.` });
 	return { ok: true, valor: cuenta };
 };
 
@@ -168,6 +171,7 @@ export const terminarAltaDeLlave = async (u: UsuarioActivo, desafio: unknown, re
 	const etiqueta = typeof nombre === 'string' && nombre.trim() ? nombre.trim() : nombreSugerido(origen.agente);
 	guardarLlave(u.id, llave.valor, etiqueta);
 	registrar({ evento: 'llave-agregada', resultado: 'ok', origen, usuarioId: u.id, detalle: etiqueta });
+	avisarSinEsperar({ nivel: 'aviso', asunto: `${u.nombre} agregó una llave de acceso («${etiqueta}»)`, detalle: 'Si no fuiste vos, borrala en Seguridad y cerrá las otras sesiones.' });
 	return { ok: true, valor: etiqueta };
 };
 
@@ -220,5 +224,6 @@ export const terminarRespaldo = async (u: UsuarioActivo, paso: unknown, codigo: 
 	guardarRespaldo(u.id, d.datos.hash, d.datos.secreto);
 	const codigos = generarCodigos(u.id);
 	registrar({ evento: 'respaldo-configurado', resultado: 'ok', origen, usuarioId: u.id });
+	avisarSinEsperar({ nivel: 'aviso', asunto: `${u.nombre} cambió su contraseña y su código`, detalle: 'Si no fuiste vos, entrá con tu llave y revisá Seguridad.' });
 	return { ok: true, valor: codigos };
 };

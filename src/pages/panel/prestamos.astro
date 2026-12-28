@@ -29,7 +29,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 <Panel titulo="Préstamos" seccion="prestamos">
 	<div class="panel__cabeza"><div><p class="volanta">Préstamos</p><h1 class="titulo-pagina">Fuera de <em>casa</em></h1></div></div>
 	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
-	<p class="caja__nota">{lista.length} {lista.length === 1 ? 'libro prestado' : 'libros prestados'}{sinAnotar > 0 && ` · ${sinAnotar} sin anotar a quién (vienen del sitio anterior)`}. A quién se prestó lo ven solo las personas con acceso al panel.</p>
+	<p class="caja__nota">{lista.length} {lista.length === 1 ? 'prestado' : 'prestados'}{sinAnotar > 0 && ` · ${sinAnotar} sin anotar a quién`}</p>
 
 	{lista.length === 0 ? <section class="caja"><p class="caja__nota">No hay libros prestados.</p></section> : (
 		<section class="caja">

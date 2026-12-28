@@ -13,11 +13,21 @@
  */
 
 import Database from 'better-sqlite3';
+import { avisar } from '../src/lib/alertas.ts';
 import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const DIARIOS = 14;
 const SEMANALES = 8;
+
+// Cualquier error del respaldo avisa a Hermes (además, systemd lo avisa por OnFailure).
+const alFallar = async (e: unknown): Promise<never> => {
+	console.error(e);
+	await avisar({ nivel: 'error', asunto: 'El respaldo diario falló', detalle: e instanceof Error ? e.message : String(e), clave: 'respaldo-fallo' });
+	process.exit(1);
+};
+process.on('uncaughtException', alFallar);
+process.on('unhandledRejection', alFallar);
 
 const destino = process.argv[2];
 if (!destino) { console.error('Uso: node scripts/respaldo.ts <carpeta de respaldos>'); process.exit(2); }
@@ -39,7 +49,9 @@ const integridad = copia.pragma('integrity_check', { simple: true });
 const libros = (copia.prepare('SELECT COUNT(*) AS n FROM libros').get() as { n: number }).n;
 copia.close();
 if (integridad !== 'ok') {
-	console.error(`La copia de la base no pasó la verificación (${integridad}). No se borra ningún respaldo viejo.`);
+	const texto = `La copia de la base no pasó la verificación (${integridad}). No se borró ningún respaldo viejo.`;
+	console.error(texto);
+	await avisar({ nivel: 'error', asunto: 'El respaldo diario falló', detalle: texto, clave: 'respaldo-fallo' });
 	process.exit(1);
 }
 chmodSync(join(carpeta, 'hermesfar.db'), 0o600);

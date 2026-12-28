@@ -2,6 +2,7 @@
 Description=hermesf.ar (Astro + SQLite)
 After=network-online.target
 Wants=network-online.target
+OnFailure=hermesfar-alerta@%n.service
 
 [Service]
 Type=simple

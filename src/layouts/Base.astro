@@ -9,6 +9,7 @@ import fraunces from '../fuentes/fraunces.woff2?url';
 import sourceSans from '../fuentes/source-sans-3.woff2?url';
 import Icono from '../components/Icono.astro';
 import { contacto } from '../lib/contenido.ts';
+import { SERIES_MACRO } from '../lib/enlaces.ts';
 
 interface Props {
 	titulo: string;
@@ -57,11 +58,13 @@ const canonica = new URL(Astro.url.pathname, Astro.site).href;
 			<nav class="navegacion" aria-label="Secciones">
 				{SECCIONES.map(([clave, href, texto]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}>{texto}</a>)}
 			</nav>
+			<a class="atajo-externo" href={SERIES_MACRO} rel="noopener">Series Macro<Icono nombre="externo" /></a>
 			<button class="boton-icono" type="button" data-alternar-tema aria-label="Cambiar entre tema claro y oscuro"><Icono nombre="luna" /></button>
 			<details class="menu-movil">
 				<summary class="boton-icono" aria-label="Menú"><Icono nombre="menu" /></summary>
 				<nav aria-label="Secciones">
 					{SECCIONES.map(([clave, href, texto]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}>{texto}</a>)}
+					<a href={SERIES_MACRO} rel="noopener">Series Macro ↗</a>
 				</nav>
 			</details>
 		</div>

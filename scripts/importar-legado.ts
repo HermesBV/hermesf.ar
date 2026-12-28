@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path';
 import { abrirBase, type Base } from '../src/lib/db.ts';
 import { guardarArchivo } from '../src/lib/media.ts';
 import { slugDe } from '../src/lib/texto.ts';
+import { BAJADAS, CV_CHASKA, VOLANTA } from '../src/lib/textos-hermes.ts';
 
 const legado = resolve('legado');
 const reemplazar = process.argv.includes('--reemplazar');
@@ -226,19 +227,23 @@ const importar = async (): Promise<void> => {
 			if (/^s[ií]/i.test(prestado.trim())) { insPrestamo.run(id); prestados++; }
 		}
 
-		const insObra = b.prepare(`INSERT INTO obras (slug, tipo, titulo, serie, numero, fecha, lugar, resumen_md, archivo_id, minutos_lectura)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+		// Los informes del IIEP son colaboraciones de Hermes; lo demás, propio.
+		const insObra = b.prepare(`INSERT INTO obras (slug, tipo, titulo, serie, numero, fecha, lugar, resumen_md, archivo_id, minutos_lectura, rol)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 		const insRedir = b.prepare('INSERT OR REPLACE INTO redirecciones (desde, hacia) VALUES (?, ?)');
 		for (const o of obras) {
 			const slug = o.tipo === 'informe' ? `informe-coyuntura-${o.numero}` : slugDe(o.titulo);
 			const { id, minutos } = archivoDe.get(o)!;
-			insObra.run(slug, o.tipo, o.titulo, o.serie || '', o.numero ?? null, o.fecha, o.lugar || '', o.resumen || '', id, minutos);
+			insObra.run(slug, o.tipo, o.titulo, o.serie || '', o.numero ?? null, o.fecha, o.lugar || '', o.resumen || '', id, minutos, o.tipo === 'informe' ? 'colaborador' : 'autor');
 			const destino = `/${o.tipo === 'presentacion' ? 'presentaciones' : 'escritos'}/${slug}`;
 			insRedir.run(o.urlVieja, destino + (o.carpeta === 'Escritos' ? '.pdf' : '.pptx'));
 		}
 
 		const insSeccion = b.prepare('INSERT INTO cv_secciones (titulo, orden) VALUES (?, ?)');
 		const insEntrada = b.prepare('INSERT INTO cv_entradas (seccion_id, titulo, lugar, periodo, detalle_md, orden) VALUES (?, ?, ?, ?, ?, ?)');
+		// La consultoría en Ch'aska (que no estaba en el CV viejo) va primera en la experiencia.
+		const experiencia = cv.find((s) => /experiencia/i.test(s.titulo));
+		if (experiencia && !experiencia.entradas.some((e) => e.titulo === CV_CHASKA.titulo)) experiencia.entradas.unshift(CV_CHASKA);
 		cv.forEach((s, i) => {
 			const sid = insSeccion.run(s.titulo, i + 1).lastInsertRowid;
 			s.entradas.forEach((e, j) => insEntrada.run(sid, e.titulo, e.lugar, e.periodo, e.detalle, j + 1));
@@ -246,18 +251,11 @@ const importar = async (): Promise<void> => {
 
 		const insPagina = b.prepare('INSERT INTO paginas (slug, titulo, cuerpo_md) VALUES (?, ?, ?)');
 		const insVersion = b.prepare('INSERT INTO paginas_versiones (slug, titulo, cuerpo_md) VALUES (?, ?, ?)');
-		const paginas: Array<[string, string, string]> = [
-			// La bajada es provisoria: la escribió el teniente a partir del CV, y Hermes la cambia desde el panel.
-			['inicio', 'Hermes Fernández', 'Coordino los datos del área Macro del IIEP (FCE-UBA), enseño macroeconomía y estudio la estructura social y económica de América Latina.'],
-			['vbiblioteca', 'Los libros de mi casa', 'Los que tienen la cinta están prestados. Si te interesa alguno, escribime.'],
-			['escritos', 'Escritos', 'Ponencias, trabajos e informes en los que participé.'],
-			['presentaciones', 'Presentaciones', ''],
-			['cv', 'Currículum', ''],
-		];
+		const paginas = Object.entries(BAJADAS).map(([slug, [titulo, cuerpo]]) => [slug, titulo, cuerpo] as [string, string, string]);
 		for (const p of paginas) { insPagina.run(...p); insVersion.run(...p); }
 
 		const insAjuste = b.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?)');
-		insAjuste.run('volanta', 'Sociología · Economía · Datos');
+		insAjuste.run('volanta', VOLANTA);
 		insAjuste.run('foto', String(foto.id));
 		insAjuste.run('ciudad', 'Ciudad de Buenos Aires');
 		// Sin teléfono: queda fuera de lo público hasta que Hermes diga.

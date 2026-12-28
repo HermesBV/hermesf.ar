@@ -2,9 +2,13 @@
 import { urlObra, type Obra } from '../lib/contenido.ts';
 import { fechaObra } from '../lib/texto.ts';
 
-interface Props { lista: Obra[] }
-const { lista } = Astro.props;
-const tipoDe = (o: Obra): string => (o.numero ? `${o.serie} N° ${o.numero}` : o.lugar);
+interface Props { lista: Obra[]; marcarColaboracion?: boolean }
+const { lista, marcarColaboracion = true } = Astro.props;
+// Las colaboraciones llevan una marca sutil en el subtítulo (directriz de Hermes, docs/directrices-hermes.md).
+const tipoDe = (o: Obra): string => {
+	const base = o.numero ? `${o.serie} N° ${o.numero}` : o.lugar;
+	return marcarColaboracion && o.rol === 'colaborador' ? `Colaboración · ${base}` : base;
+};
 ---
 <ul class="escritos">
 	{lista.map((o) => (

@@ -29,6 +29,17 @@
 .menu-movil nav a { padding: var(--esp-3) var(--esp-4); text-decoration: none; font-family: var(--fuente-titulo); font-size: var(--texto-l); border-radius: var(--radio-s); }
 .menu-movil nav a[aria-current="page"] { background: var(--marca-suave); color: var(--marca); }
 
+/* El botón de Series Macro en la barra: un link afuera, con su flechita */
+.atajo-externo {
+	display: inline-flex; align-items: center; gap: 6px;
+	min-height: 38px; padding: 0 var(--esp-4);
+	border: 1px solid var(--marca); border-radius: 999px;
+	color: var(--marca); font-weight: 600; font-size: var(--texto-s); text-decoration: none; white-space: nowrap;
+	transition: background var(--rapido), color var(--rapido);
+}
+.atajo-externo svg { width: 14px; height: 14px; }
+.atajo-externo:hover { background: var(--marca); color: var(--sobre-marca); }
+
 /* Inicio */
 .celda__titulo--grande { font-size: var(--texto-xl); }
 .celda__meta--abajo { margin-top: auto; }
@@ -64,6 +75,16 @@
 .tabla-libros .col-titulo a:hover { text-decoration: underline; }
 .leyenda-color i { background: var(--color-lomo); }
 .histograma i { background: var(--color-lomo); }
+.histograma--paises { grid-template-columns: repeat(6, 1fr); }
+.histograma__barra { display: grid; grid-template-rows: 1fr auto; gap: 3px; height: 100%; }
+.histograma span { overflow: hidden; text-overflow: ellipsis; }
+
+/* La tabla ordenable: el título de la columna es un link; la flecha dice el orden */
+.tabla-libros th .orden { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; }
+.tabla-libros th .orden:hover { color: var(--marca); }
+.orden__flecha { font-size: 0.9em; opacity: 0.45; }
+.tabla-libros th[aria-sort] .orden { color: var(--marca); }
+.tabla-libros th[aria-sort] .orden__flecha { opacity: 1; }
 
 /* La ficha como página */
 .ficha-pagina { padding-block: var(--esp-6) var(--esp-8); display: grid; gap: var(--esp-5); justify-items: start; }
@@ -71,13 +92,20 @@
 .enlace-volver { display: inline-flex; align-items: center; gap: var(--esp-2); text-decoration: none; font-weight: 600; color: var(--tinta-2); font-size: var(--texto-s); }
 .enlace-volver svg { width: 18px; height: 18px; }
 .ficha__nota a { color: var(--marca); }
+.ficha__pedir { margin: 0; padding-top: var(--esp-4); border-top: 1px solid var(--linea-suave); }
 
 @media (max-width: 900px) {
 	.cv__cuerpo { grid-template-columns: minmax(0, 1fr); gap: var(--esp-5); }
 	.cv__indice { position: static; }
 }
 
+/* Con la barra llena (secciones y Series Macro), el nombre al lado del sello se va antes */
+@media (max-width: 980px) {
+	.barra .marca__nombre { display: none; }
+}
+
 @media (max-width: 640px) {
+	.barra .atajo-externo { display: none; }
 	.menu-movil { display: block; }
 	.cv__entrada { grid-template-columns: minmax(0, 1fr); gap: var(--esp-1); }
 	.ficha-pagina .ficha { border-radius: var(--radio-l); }

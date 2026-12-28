@@ -217,4 +217,26 @@ export const migraciones: string[] = [
 		valor TEXT NOT NULL
 	) STRICT;
 	`,
+
+	// 2. Las obras dicen si Hermes es el autor o colaboró (los informes del IIEP son colaboraciones), y el estado de las
+	//    alertas y de la vigilancia.
+	`
+	ALTER TABLE obras ADD COLUMN rol TEXT NOT NULL DEFAULT 'autor' CHECK (rol IN ('autor', 'colaborador'));
+	UPDATE obras SET rol = 'colaborador' WHERE tipo = 'informe';
+	ALTER TABLE obras ADD COLUMN fuente TEXT;
+
+	-- Cuándo se mandó por última vez cada alerta, para no repetirla.
+	CREATE TABLE alertas_enviadas (
+		clave TEXT PRIMARY KEY,
+		ultima TEXT NOT NULL,
+		veces INTEGER NOT NULL DEFAULT 1
+	) STRICT;
+
+	-- Lo que recuerda la vigilancia entre una corrida y otra (si el sitio estaba caído, la última corrida del scraper…).
+	CREATE TABLE vigilancia (
+		clave TEXT PRIMARY KEY,
+		valor TEXT NOT NULL,
+		cuando TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+	) STRICT;
+	`,
 ];

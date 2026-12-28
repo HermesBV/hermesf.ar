@@ -20,7 +20,7 @@ const lista = obras(['presentacion']);
 					<p class="volanta">{p.lugar} · {fechaObra(p.fecha)}</p>
 					<h2 class="tarjeta__titulo">{p.titulo}</h2>
 					{p.resumen_md && <div class="tarjeta__dato prosa" set:html={markdown(p.resumen_md)} />}
-					{urlObra(p) && <a class="enlace-flecha" href={urlObra(p)!}>Bajar la presentación ({p.extension?.toUpperCase()})</a>}
+					{urlObra(p) && <a class="enlace-flecha" href={urlObra(p)!}>{p.extension?.toUpperCase()}</a>}
 				</article>
 			))}
 		</div>

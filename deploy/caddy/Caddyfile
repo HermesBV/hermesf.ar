@@ -2,8 +2,8 @@
 # Va en /etc/caddy/Caddyfile. ERP-H corre en su contenedor sin su propio Caddy (sin COMPOSE_PROFILES=web) y publica
 # 127.0.0.1:8765; hermesf.ar corre con systemd en 127.0.0.1:4321. Caddy saca y renueva los certificados solo.
 #
-# Cambiá erph.ejemplo.duckdns.org por el dominio real de ERP-H. Para probar antes del cambio de dominio, dejá solo el
-# bloque de nuevo.hermesf.ar (receta §5).
+# Cambiá erph.ejemplo.duckdns.org por el dominio real de ERP-H. El bloque de nuevo.hermesf.ar es opcional (para probar
+# antes en otro nombre); si no se usa, sacalo junto con su registro en el DNS (receta §2 y §4.5).
 
 # Opcional: un bloque global { email <dirección> } para recibir los avisos de vencimiento de certificados.
 

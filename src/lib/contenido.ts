@@ -34,13 +34,15 @@ export type Obra = {
 	lugar: string;
 	resumen_md: string;
 	minutos_lectura: number | null;
+	/** «autor» o «colaborador» (los informes del IIEP son colaboraciones). */
+	rol: 'autor' | 'colaborador';
 	extension: string | null;
 	sha256: string | null;
 	nombre_archivo: string | null;
 	bytes: number | null;
 };
 
-const SELECT_OBRA = `SELECT o.id, o.slug, o.tipo, o.titulo, o.serie, o.numero, o.fecha, o.lugar, o.resumen_md, o.minutos_lectura,
+const SELECT_OBRA = `SELECT o.id, o.slug, o.tipo, o.titulo, o.serie, o.numero, o.fecha, o.lugar, o.resumen_md, o.minutos_lectura, o.rol,
 	a.extension, a.sha256, a.nombre AS nombre_archivo, a.bytes
 	FROM obras o LEFT JOIN archivos a ON a.id = o.archivo_id`;
 
@@ -81,7 +83,9 @@ export const decadaDe = (anio: number | null): number => {
 	return Math.min(8, Math.floor((anio - 1960) / 10) + 2);
 };
 
-export type Filtros = { q?: string; pais?: string; decada?: number; estado?: 'casa' | 'prestado'; orden?: 'autor' | 'titulo' | 'anio' };
+export const ORDENES = ['autor', 'titulo', 'editorial', 'anio', 'pais', 'estado'] as const;
+export type Orden = (typeof ORDENES)[number];
+export type Filtros = { q?: string; pais?: string; decada?: number; estado?: 'casa' | 'prestado'; orden?: Orden; dir?: 'asc' | 'desc' };
 
 /** Todos los libros visibles (sin los borrados), con si están prestados. */
 export const libros = (): Libro[] =>
@@ -102,8 +106,20 @@ export const filtrarLibros = (todos: Libro[], f: Filtros): Libro[] => {
 		return palabras.every((p) => texto.includes(p));
 	});
 	const orden = f.orden || 'autor';
-	const clave = (l: Libro): string => (orden === 'anio' ? String(l.anio ?? 9999) : normalizar(orden === 'titulo' ? l.titulo : l.autor));
-	return lista.sort((a, b) => clave(a).localeCompare(clave(b), 'es') || a.id - b.id);
+	const signo = f.dir === 'desc' ? -1 : 1;
+	// Lo vacío (sin año, sin editorial) va siempre al final, en los dos sentidos.
+	const clave = (l: Libro): string | null => {
+		if (orden === 'anio') return l.anio ? String(l.anio) : null;
+		if (orden === 'estado') return l.prestado ? 'prestado' : 'casa';
+		const v = normalizar(l[orden] || '');
+		return v || null;
+	};
+	return lista.sort((a, b) => {
+		const ka = clave(a);
+		const kb = clave(b);
+		if (ka === null || kb === null) return ka === kb ? a.id - b.id : ka === null ? 1 : -1;
+		return signo * ka.localeCompare(kb, 'es') || normalizar(a.autor).localeCompare(normalizar(b.autor), 'es') || a.id - b.id;
+	});
 };
 
 export const libro = (id: number): Libro | null => libros().find((l) => l.id === id) ?? null;

@@ -1,0 +1,18 @@
+[Unit]
+Description=Vigilancia de hermesf.ar (sitio, respaldo, disco, intentos, scraper)
+OnFailure=hermesfar-alerta@%n.service
+
+[Service]
+Type=oneshot
+User=hermesfar
+Group=hermesfar
+WorkingDirectory=/opt/hermesfar/actual
+EnvironmentFile=/etc/hermesfar/env
+Environment=HERMESFAR_DATOS=/var/lib/hermesfar HERMESFAR_RESPALDOS=/var/backups/hermesfar HERMESFAR_PUERTO=4321
+ExecStart=/usr/bin/node /opt/hermesfar/actual/scripts/vigilar.ts
+ReadWritePaths=/var/lib/hermesfar
+ReadOnlyPaths=/var/backups/hermesfar
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
