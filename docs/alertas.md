@@ -83,7 +83,7 @@ su propia API REST (la imagen de Docker `bbernhard/signal-cli-rest-api`):
 - **Un número propio para el VPS**, registrado en Signal (otra línea, o un número virtual que reciba SMS). También se
   puede vincular signal-cli como dispositivo de la cuenta de Hermes, pero entonces los avisos llegan como «nota para mí
   mismo», que no suena.
-- **Unos 200 a 300 MB de memoria** (Java), en un VPS de 2 GB que comparte con ERP-H.
+- **Unos 200 a 300 MB de memoria** (Java), en un VPS de 1 GB que comparte con ERP-H: casi un tercio de la máquina.
 - **Mantenimiento:** signal-cli hay que actualizarlo cada pocos meses. Si no, Signal deja de aceptarlo cuando cambia su
   protocolo, y las alertas dejan de llegar sin aviso.
 

@@ -3,7 +3,8 @@
 **Última actualización:** 28/12/2026 · **Quién despliega:** Hermes, desde su PC Linux · **Tiempo estimado:** preparar
 el VPS, unos 45 minutos la primera vez; publicar una versión, 3 a 5 minutos.
 
-**Dónde:** un VPS de Vultr en Santiago (Debian 13, 1 vCPU, 2 GB), el mismo que va a tener ERP-H. **Un solo Caddy,
+**Dónde:** un VPS de Vultr en Santiago (plan `vc2-1c-1gb`: Debian 13, 1 vCPU, 1 GB de memoria y 25 GB de disco, con
+2 GB de swap, §4.0), el mismo que va a tener ERP-H. **Un solo Caddy,
 instalado en el sistema, atiende los dos sitios.** hermesf.ar corre con systemd en `127.0.0.1:4321`, y ERP-H en su
 contenedor en `127.0.0.1:8765`, sin el Caddy propio de su `compose`.
 
@@ -71,6 +72,14 @@ tampoco.
 En el VPS (`ssh vps`). Si ERP-H ya está andando con su propio Caddy, primero ver §8.5.
 
 ```
+# 4.0 Swap de 2 GB: con 1 GB de memoria, armar una versión (npm ci y el build) puede quedarse corto.
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h                   # tiene que mostrar «Swap: 2,0Gi»
+
 # 4.1 Paquetes: Node 24 LTS (Astro 7 pide 22.23 o más; Debian 13 trae uno más viejo), git, curl y pdftotext.
 sudo apt update && sudo apt install -y git curl ca-certificates gnupg poppler-utils
 curl -fsSL https://deb.nodesource.com/setup_24.x | sudo bash -
@@ -111,6 +120,11 @@ sudo apt install -y ufw && sudo ufw allow 22 && sudo ufw allow 80 && sudo ufw al
 echo 'hermes ALL=(root) NOPASSWD: /usr/bin/tar -C /var/backups -cf - hermesfar' | sudo tee /etc/sudoers.d/hermesfar-respaldos
 sudo chmod 440 /etc/sudoers.d/hermesfar-respaldos && sudo visudo -c
 ```
+
+**La memoria:** el plan es de 1 GB, y el swap de §4.0 cubre los picos del armado. **Si un armado se queda sin memoria**
+(`instalar-version.sh` corta en `npm ci` o en el build, o `journalctl -k` muestra «Out of memory»), se pasa al plan de
+2 GB desde el panel de Vultr (Settings → Change Plan). Se cambia sin reinstalar: el VPS se reinicia, y el sitio y ERP-H
+vuelven solos.
 
 **ERP-H con este Caddy:** en `/opt/erp-h/.env` **no** va `COMPOSE_PROFILES=web` (ese perfil levanta el Caddy propio
 de ERP-H, que pelearía por los puertos 80 y 443). ERP-H se levanta con `docker compose up -d` y queda en
