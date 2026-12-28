@@ -4,6 +4,7 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { createServer as servidorHttp, type Server } from 'node:http';
 import { createServer as servidorTcp, type Server as ServidorTcp } from 'node:net';
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
@@ -72,6 +73,18 @@ beforeEach(() => {
 describe('las alertas', () => {
 	it('sin canales configurados no manda nada ni tira error', async () => {
 		expect(await avisar({ nivel: 'error', asunto: 'algo' })).toEqual({ enviadas: [], fallos: [], omitida: 'sin-canales' });
+		process.env.HERMESFAR_ALERTAS = '';
+		expect(await avisar({ nivel: 'error', asunto: 'algo más' })).toEqual({ enviadas: [], fallos: [], omitida: 'sin-canales' });
+	});
+
+	it('sin canal, el script de alertas (y su prueba) sale bien: es lo de fábrica hasta que Hermes elija uno', () => {
+		const env = { ...process.env, HERMESFAR_ALERTAS: '' };
+		const probar = spawnSync(process.execPath, ['scripts/alertar.ts', '--probar'], { env, encoding: 'utf8' });
+		expect(probar.status).toBe(0);
+		expect(probar.stdout).toContain('No hay ningún canal elegido');
+		const falla = spawnSync(process.execPath, ['scripts/alertar.ts', 'error', 'Falló hermesfar-respaldo.service'], { env, encoding: 'utf8' });
+		expect(falla.status).toBe(0);
+		expect(falla.stderr).toBe('');
 	});
 
 	it('el canal falso (archivo) anota una línea JSON por alerta', async () => {

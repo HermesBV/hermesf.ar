@@ -5,6 +5,7 @@
  */
 import type { Libro } from '../lib/contenido.ts';
 import { claseColor, claseForma, type ModoColor } from '../lib/lomos.ts';
+import { enlaceVbiblio } from '../lib/enlaces.ts';
 
 interface Props { libro: Libro; modo: ModoColor; como?: 'estante' | 'adorno' | 'tapa' }
 const { libro: l, modo, como = 'estante' } = Astro.props;
@@ -22,7 +23,7 @@ const apellido = l.autor.split(/[,;]/)[0];
 		<span class="lomo__autor">{apellido}</span>
 	</span>
 ) : (
-	<a class={`lomo ${color} ${claseForma(l)} ${l.prestado ? 'lomo--prestado' : ''}`} href={`/vbiblioteca/${l.id}`} data-lomo={l.id} title={`${l.titulo} — ${l.autor}`}>
+	<a class={`lomo ${color} ${claseForma(l)} ${l.prestado ? 'lomo--prestado' : ''}`} href={enlaceVbiblio(`/${l.id}`)} data-lomo={l.id} title={`${l.titulo} — ${l.autor}`}>
 		{l.prestado && <span class="lomo__cinta" />}
 		<span class="lomo__titulo">{l.titulo}</span>
 		<span class="lomo__autor">{apellido}</span>

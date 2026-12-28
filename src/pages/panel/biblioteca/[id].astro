@@ -6,6 +6,7 @@ import { borrarLibro, devolver, editarLibro, editarPrestamo, historialPrestamos,
 import { ajuste } from '../../../lib/contenido.ts';
 import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acceso/web.ts';
 import { fechaCorta } from '../../../lib/texto.ts';
+import { enlaceVbiblio } from '../../../lib/enlaces.ts';
 
 const u = Astro.locals.usuario!;
 if (!puede(u, 'editarLibros')) return noPermitido();
@@ -51,7 +52,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 	<a class="enlace-volver" href="/panel/biblioteca"><Icono nombre="atras" />La biblioteca</a>
 	<div class="panel__cabeza">
 		<div><p class="volanta">{l.borrado_en ? 'Libro borrado' : 'Editar libro'}</p><h1 class="titulo-pagina titulo-pagina--medio">{l.titulo}</h1></div>
-		{!l.borrado_en && <a class="boton boton--secundario" href={`/vbiblioteca/${l.id}`}>Ver en el sitio</a>}
+		{!l.borrado_en && <a class="boton boton--secundario" href={enlaceVbiblio(`/${l.id}`)}>Ver en el sitio</a>}
 	</div>
 	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
 

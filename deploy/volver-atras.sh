@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Vuelve a la versión anterior de hermesf.ar (la que quedó anotada en /opt/hermesfar/previa).
+# Vuelve a la versión anterior de hermesf.ar (la que quedó anotada en /opt/hermesfar/previa), con sus unidades de
+# systemd.
 #
 #   sudo /opt/hermesfar/actual/deploy/volver-atras.sh                       solo el código
 #   sudo /opt/hermesfar/actual/deploy/volver-atras.sh --con-base <carpeta>  el código y la base de ese respaldo
@@ -7,6 +8,9 @@
 # Con --con-base, primero guarda la base actual aparte (por si hay que volver a ella) y después restaura la base y
 # media/ del respaldo elegido (una carpeta hermesfar-AAAAMMDDTHHMMSSZ de /var/backups/hermesfar).
 set -euo pipefail
+
+# shellcheck source=deploy/unidades.sh
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/unidades.sh"
 
 RAIZ="${HERMESFAR_RAIZ:-/opt/hermesfar}"
 DATOS="${HERMESFAR_DATOS:-/var/lib/hermesfar}"
@@ -34,6 +38,7 @@ fi
 
 ln -sfn "$PREVIA" "$RAIZ/actual.nuevo" && mv -T "$RAIZ/actual.nuevo" "$RAIZ/actual"
 echo "$ACTUAL" > "$RAIZ/previa"
+sincronizar_unidades "$PREVIA" || echo "Ojo: las unidades de systemd no quedaron bien (arriba, qué paso falló)."
 $REINICIAR
 for _ in $(seq 1 30); do curl -fsS -o /dev/null "http://127.0.0.1:${PUERTO}/cv" 2>/dev/null && break; sleep 1; done
 codigo=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PUERTO}/" || echo 000)

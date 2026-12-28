@@ -1,0 +1,32 @@
+[Unit]
+Description=Respaldo de hermesf.ar en la nube (restic cifrado hacia Google Drive)
+After=network-online.target hermesfar-respaldo.service
+Wants=network-online.target
+OnFailure=hermesfar-alerta@%n.service
+
+# Corre como root, pero solo con el permiso de leer cualquier archivo (para los respaldos, que son del usuario
+# hermesfar) y escribiendo nada más que su configuración y su caché. Así el sitio (el usuario hermesfar) no puede leer
+# la contraseña del repositorio ni el token de Drive, ni borrar lo que está en la nube.
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/hermesfar/nube/env
+Environment=HOME=/var/cache/hermesfar-nube XDG_CACHE_HOME=/var/cache/hermesfar-nube RESTIC_CACHE_DIR=/var/cache/hermesfar-nube/restic
+ExecStart=/bin/bash /opt/hermesfar/actual/deploy/nube.sh
+CacheDirectory=hermesfar-nube
+CacheDirectoryMode=0700
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h
+ReadWritePaths=/etc/hermesfar/nube
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+MemoryMax=500M

@@ -5,6 +5,7 @@ import { despuesDe, formularioPanel, noPermitido, puede } from '../../../lib/acc
 import { MAX_MARKDOWN, PAGINAS, guardarPagina, paginaEditable, restaurarVersion, versiones } from '../../../lib/edicion.ts';
 import { markdown } from '../../../lib/markdown.ts';
 import { fechaHora } from '../../../lib/texto.ts';
+import { enlaceVbiblio } from '../../../lib/enlaces.ts';
 
 const u = Astro.locals.usuario!;
 if (!puede(u, 'editarContenido')) return noPermitido();
@@ -34,7 +35,7 @@ const titulo = borrador?.titulo ?? p.titulo;
 const cuerpo = borrador?.cuerpo ?? p.cuerpo_md;
 const historial = versiones(slug);
 const token = Astro.locals.sesion!.tokenFormularios;
-const DONDE: Record<string, string> = { inicio: '/', escritos: '/escritos', presentaciones: '/presentaciones', vbiblioteca: '/vbiblioteca', cv: '/cv' };
+const DONDE: Record<string, string> = { inicio: '/', escritos: '/escritos', presentaciones: '/presentaciones', vbiblioteca: enlaceVbiblio(), cv: '/cv' };
 ---
 <Panel titulo={PAGINAS[slug]} seccion="contenido">
 	<a class="enlace-volver" href="/panel/contenido"><Icono nombre="atras" />Textos del sitio</a>

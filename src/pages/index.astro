@@ -7,7 +7,7 @@ import { ajuste, contacto, foto, leyendo, libros, obras, pagina, paises, urlObra
 import { markdown } from '../lib/markdown.ts';
 import { srcset } from '../lib/media.ts';
 import { fechaObra } from '../lib/texto.ts';
-import { SERIES_MACRO } from '../lib/enlaces.ts';
+import { SERIES_MACRO, enlaceVbiblio } from '../lib/enlaces.ts';
 
 const inicio = pagina('inicio');
 const retrato = foto();
@@ -52,7 +52,7 @@ const nombre = (inicio?.titulo || 'Hermes Fernández').split(' ');
 			)}
 
 			{leo ? (
-				<a class="celda celda--ley" href={`/vbiblioteca/${leo.id}`}>
+				<a class="celda celda--ley" href={enlaceVbiblio(`/${leo.id}`)}>
 					<p class="volanta">Leyendo ahora</p>
 					<Lomo libro={leo} modo="decada" como="tapa" />
 					<p class="celda__meta celda__meta--abajo">{leo.titulo} · {leo.autor}</p>
@@ -71,7 +71,7 @@ const nombre = (inicio?.titulo || 'Hermes Fernández').split(' ');
 				<p class="celda__meta celda__meta--abajo">Datos de la macro argentina</p>
 			</a>
 
-			<a class="celda celda--bib" href="/vbiblioteca">
+			<a class="celda celda--bib" href={enlaceVbiblio()}>
 				<div class="celda__pie celda__pie--arriba"><p class="volanta">vBiblioteca</p><span class="celda__flecha"><Icono nombre="flecha" /></span></div>
 				<h2 class="celda__titulo celda__titulo--grande">{todos.length} libros de {paises(todos).length} países</h2>
 				<div class="banda-biblioteca__lomos" aria-hidden="true">{muestra.map((l) => <Lomo libro={l} modo="decada" como="adorno" />)}</div>

@@ -7,16 +7,25 @@
  * 5. El panel y la API privada piden haber entrado.
  * 6. Las páginas públicas se sirven de la caché en memoria (con ETag), si nadie entró.
  * 7. Toda respuesta lleva las cabeceras de seguridad.
+ *
+ * Con HERMESFAR_VBIBLIO_HOST, la vBiblioteca vive en su subdominio: ahí, «/» es la vBiblioteca y «/12» un libro (se
+ * reescriben a /vbiblioteca y /vbiblioteca/12 sin cambiar la dirección), y lo demás redirige al sitio principal. En el
+ * sitio principal, /vbiblioteca redirige al subdominio (301). El subdominio no tiene sesión: las cookies son
+ * __Host- y valen solo en hermesf.ar.
  */
 
 import { defineMiddleware } from 'astro:middleware';
 import { claveDeCache, guardarCache, leerCache } from './lib/cache.ts';
-import { enProduccion, origenes } from './lib/config.ts';
+import { enProduccion, origenCanonico, origenes, vbiblioHost } from './lib/config.ts';
+import { enlaceVbiblio } from './lib/enlaces.ts';
 import { db } from './lib/db.ts';
 import { podarRegistroSiToca } from './lib/acceso/registro.ts';
 import { COOKIE_SESION, leerSesion } from './lib/acceso/sesiones.ts';
 
 const PUBLICAS = /^\/(?:$|cv$|escritos$|presentaciones$|vbiblioteca(?:\/\d+)?$)/;
+const VBIBLIOTECA = /^\/vbiblioteca(\/\d+)?$/;
+/** En el subdominio de la vBiblioteca: la portada y un libro. Los archivos de /media/ (las tapas) pasan tal cual. */
+const EN_SUBDOMINIO = /^\/(\d+)?$/;
 const PRIVADAS = /^\/(?:panel(?:\/|$)|api\/privada\/)/;
 /** Las rutas que reciben archivos (escritos, imágenes, foto, Excel): hasta 45 MB. El resto: 256 KB (un texto largo). */
 const SUBIDAS = /^\/panel\/(?:escritos(?:\/\d+)?|archivos|contenido|biblioteca\/importar)$/;
@@ -86,6 +95,30 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 		if (Number(largo) > (SUBIDAS.test(url.pathname) ? TOPE_SUBIDAS : TOPE_COMUN)) return texto(413, 'El pedido es demasiado grande.');
 	}
 
+	// La vBiblioteca en su subdominio (ver arriba). `ruta` es la ruta interna de la página que se va a armar.
+	let ruta = url.pathname;
+	let reescribir: string | undefined;
+	// Se mira la cabecera Host (la que pasa Caddy) porque Astro, sin allowedDomains, arma url con localhost. Confiar en
+	// ella acá no abre nada: solo elige qué vista se arma, y la caché guarda las del subdominio aparte.
+	const host = (request.headers.get('host') || '').toLowerCase();
+	const enVbiblio = !!vbiblioHost && host === vbiblioHost;
+	locals.enVbiblio = enVbiblio;
+	if (enVbiblio) {
+		if (escribe) return texto(405, 'La vBiblioteca es de solo lectura.');
+		const vieja = VBIBLIOTECA.exec(url.pathname);
+		if (vieja) return new Response(null, { status: 301, headers: { Location: `${vieja[1] || '/'}${url.search}` } });
+		const libro = EN_SUBDOMINIO.exec(url.pathname);
+		if (libro) {
+			ruta = `/vbiblioteca${libro[1] ? `/${libro[1]}` : ''}`;
+			reescribir = ruta + url.search;
+		} else if (!url.pathname.startsWith('/media/')) {
+			return new Response(null, { status: 301, headers: { Location: `${origenCanonico}${url.pathname}${url.search}` } });
+		}
+	} else if (vbiblioHost && !escribe) {
+		const vieja = VBIBLIOTECA.exec(url.pathname);
+		if (vieja) return new Response(null, { status: 301, headers: { Location: enlaceVbiblio(`${vieja[1] || ''}${url.search}`) } });
+	}
+
 	// 2. Redirecciones del sitio viejo.
 	if (!escribe) {
 		const destino = (db().prepare('SELECT hacia FROM redirecciones WHERE desde = ?').get(decodificar(url.pathname)) as { hacia: string } | undefined)?.hacia;
@@ -93,7 +126,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 	}
 
 	// 3. La sesión.
-	const activa = leerSesion(cookies.get(COOKIE_SESION)?.value);
+	// En el subdominio de la vBiblioteca no hay sesión (las cookies son de hermesf.ar), aunque llegue una.
+	const activa = enVbiblio ? null : leerSesion(cookies.get(COOKIE_SESION)?.value);
 	locals.usuario = activa?.usuario ?? null;
 	locals.sesion = activa?.sesion ?? null;
 	locals.ip = ipDe(request, () => ctx.clientAddress);
@@ -110,8 +144,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 	}
 
 	// 6. Las páginas públicas, de la caché. La clave solo lleva los parámetros que la página usa.
-	const cacheable = (metodo === 'GET' || metodo === 'HEAD') && !locals.usuario && PUBLICAS.test(url.pathname);
-	const clave = claveDeCache(url);
+	const cacheable = (metodo === 'GET' || metodo === 'HEAD') && !locals.usuario && PUBLICAS.test(ruta);
+	const clave = (enVbiblio ? 'viblio:' : '') + claveDeCache(new URL(ruta + url.search, url));
 	if (cacheable) {
 		const guardada = leerCache(clave);
 		if (guardada) {
@@ -122,7 +156,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 		}
 	}
 
-	const respuesta = await next();
+	const respuesta = await (reescribir ? next(reescribir) : next());
 
 	if (cacheable && respuesta.status === 200 && (respuesta.headers.get('content-type') || '').startsWith('text/html')) {
 		const cuerpo = await respuesta.text();

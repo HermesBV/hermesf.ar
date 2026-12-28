@@ -1,10 +1,10 @@
 [Unit]
-Description=Scraper de informes del IIEP, una vez por mes (el 15, a las 10)
+Description=Scraper de informes del IIEP, una vez por mes (el 8, a las 10)
 
-# El IIEP publica cada informe entre fin de mes y la primera quincena del siguiente; el 15 lo encuentra casi siempre, y
-# si no, aparece al mes siguiente. Persistent=true: si el VPS estaba apagado ese día, corre al arrancar.
+# Hermes: «los informes del iiep los puede descargar el 8 de cada mes». Si un mes todavía no está, aparece al siguiente.
+# Persistent=true: si el VPS estaba apagado ese día, corre al arrancar.
 [Timer]
-OnCalendar=*-*-15 10:00:00 America/Argentina/Buenos_Aires
+OnCalendar=*-*-08 10:00:00 America/Argentina/Buenos_Aires
 RandomizedDelaySec=30min
 Persistent=true
 

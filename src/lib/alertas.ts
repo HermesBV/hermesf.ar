@@ -2,8 +2,8 @@
  * Las alertas para Hermes: por email, Telegram o Signal (uno o varios), configuradas por variables de entorno. Las
  * claves viven en /etc/hermesfar/env, nunca en el repo. La guía de cada canal: docs/alertas.md.
  *
- * - HERMESFAR_ALERTAS: los canales, separados por coma: email, telegram, signal, archivo. Sin la variable, no se manda
- *   nada (y se avisa en el log una sola vez).
+ * - HERMESFAR_ALERTAS: los canales, separados por coma: email, telegram, signal, archivo. Vacía, no se manda nada y no
+ *   es un error: la alerta queda en el registro.
  * - HERMESFAR_ALERTAS_NIVEL: desde qué nivel se manda: info (todo), aviso o error. Por omisión, info.
  * - HERMESFAR_ALERTAS_SILENCIO: minutos en que la misma alerta (la misma clave) no se repite. Por omisión, 60.
  * - email: HERMESFAR_SMTP_HOST, HERMESFAR_SMTP_PUERTO (587), HERMESFAR_SMTP_USUARIO, HERMESFAR_SMTP_CLAVE,
@@ -112,8 +112,9 @@ let avisadoSinCanales = false;
 export const avisar = async (a: Alerta): Promise<Resultado> => {
 	const canales = canalesConfigurados();
 	if (!canales.length) {
-		if (!avisadoSinCanales) { console.warn('[alertas] HERMESFAR_ALERTAS no tiene canales: las alertas solo van al log.'); avisadoSinCanales = true; }
-		console.warn(`[alertas] ${a.nivel}: ${a.asunto}`);
+		// Sin canal no es un error (Hermes todavía no eligió uno): la alerta queda en el registro y nada más.
+		if (!avisadoSinCanales) { console.log('[alertas] sin canal (HERMESFAR_ALERTAS vacío): las alertas quedan solo en el registro.'); avisadoSinCanales = true; }
+		console.log(`[alertas] ${a.nivel}: ${a.asunto}`);
 		return { enviadas: [], fallos: [], omitida: 'sin-canales' };
 	}
 	const minimo = (entorno('HERMESFAR_ALERTAS_NIVEL') || 'info') as Nivel;

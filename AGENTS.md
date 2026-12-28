@@ -26,7 +26,11 @@ half-done, the alerts). Update it first when Hermes asks for something new.
   pages in `tests/fixtures/iiep/`).
 - `src/lib/alertas.ts`, `scripts/alertar.ts`, `scripts/vigilar.ts`: alerts to Hermes (email, Telegram, Signal) and the
   5-minute watchdog; see `docs/alertas.md`.
-- `docs/despliegue/receta.md`: the deploy recipe (Vultr VPS `h-vps`, admin user `fisterra` with sudo, `deploy/publicar.sh` from his PC).
+- `docs/despliegue/receta.md`: the deploy recipe (Vultr VPS `h-vps`, admin user `fisterra` with sudo,
+  `deploy/publicar.sh` from his PC). Publishing is always manual; it also syncs the systemd units
+  (`deploy/unidades.sh`). The off-site backup to Drive: `deploy/nube.sh`, `docs/respaldo-nube.md`.
+- `src/lib/enlaces.ts`: links to the vBiblioteca go through `enlaceVbiblio()`, because it can live on its own subdomain
+  (`HERMESFAR_VBIBLIO_HOST`, viblio.hermesf.ar). Never hard-code `/vbiblioteca`.
 
 ## Local Commands
 

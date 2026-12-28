@@ -6,12 +6,18 @@
 # 1. Respalda la base y media/ (scripts/respaldo.ts).
 # 2. Arma la versión en /opt/hermesfar/versiones/<fecha>-<commit> (git archive, npm ci, build, sin dependencias de
 #    desarrollo). Mientras tanto el sitio sigue andando con la versión actual.
-# 3. Cambia el enlace /opt/hermesfar/actual a la nueva (de forma atómica) y reinicia el servicio.
+# 3. Cambia el enlace /opt/hermesfar/actual a la nueva (de forma atómica), pone las unidades de systemd de la versión
+#    nueva (deploy/unidades.sh: las copia, daemon-reload, habilita y reinicia los timers que cambiaron) y reinicia el
+#    servicio.
 # 4. Prueba de humo: el inicio, el CV, la vBiblioteca y el ingreso tienen que responder 200.
-#    Si falla, vuelve sola a la versión anterior y sale con 1.
+#    Si falla, vuelve sola a la versión anterior (el código y sus unidades) y sale con 1.
 #
-# Todo se puede cambiar por variables de entorno, para ensayarlo fuera del VPS (ver docs/despliegue/receta.md §9).
+# deploy/publicar.sh corre siempre el instalador de la versión que se instala, no el de la que está andando.
+# Todo se puede cambiar por variables de entorno, para ensayarlo fuera del VPS (ver docs/despliegue/receta.md §11).
 set -euo pipefail
+
+# shellcheck source=deploy/unidades.sh
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/unidades.sh"
 
 REF="${1:-v2}"
 RAIZ="${HERMESFAR_RAIZ:-/opt/hermesfar}"
@@ -21,7 +27,10 @@ RESPALDOS="${HERMESFAR_RESPALDOS:-/var/backups/hermesfar}"
 PUERTO="${HERMESFAR_PUERTO:-4321}"
 REINICIAR="${HERMESFAR_REINICIAR:-systemctl restart hermesfar}"
 CONSERVAR="${HERMESFAR_VERSIONES:-5}"
+ENTORNO="${HERMESFAR_ENTORNO:-/etc/hermesfar/env}"
 export HERMESFAR_DATOS="$DATOS"
+# Si la vBiblioteca está en su subdominio, la prueba de humo la pide con ese nombre (y /vbiblioteca tiene que redirigir).
+VBIBLIO="${HERMESFAR_VBIBLIO_HOST-$(sed -n 's/^HERMESFAR_VBIBLIO_HOST=//p' "$ENTORNO" 2>/dev/null | tail -n 1 | tr -d "\"' ")}"
 
 decir() { printf '\n== %s\n' "$*"; }
 
@@ -38,11 +47,21 @@ humo() {
 		*"\"ok\":true"*"\"commit\":\"${esperado}\""*) echo "  ✓ /salud: corre ${esperado:0:10} y la base responde" ;;
 		*) echo "  ✗ /salud no muestra la versión ${esperado:0:10} (respondió: ${salud:-nada})"; return 1 ;;
 	esac
-	for ruta in / /cv /escritos /vbiblioteca /ingresar; do
+	local rutas="/ /cv /escritos /vbiblioteca /ingresar"
+	[ -n "$VBIBLIO" ] && rutas="/ /cv /escritos /ingresar"
+	for ruta in $rutas; do
 		codigo=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PUERTO}${ruta}" || echo 000)
 		if [ "$codigo" != 200 ]; then echo "  ✗ ${ruta} respondió ${codigo}"; return 1; fi
 		echo "  ✓ ${ruta}"
 	done
+	if [ -n "$VBIBLIO" ]; then
+		codigo=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: ${VBIBLIO}" "http://127.0.0.1:${PUERTO}/" || echo 000)
+		if [ "$codigo" != 200 ]; then echo "  ✗ la vBiblioteca en ${VBIBLIO} respondió ${codigo}"; return 1; fi
+		echo "  ✓ la vBiblioteca en ${VBIBLIO}"
+		codigo=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PUERTO}/vbiblioteca" || echo 000)
+		if [ "$codigo" != 301 ]; then echo "  ✗ /vbiblioteca respondió ${codigo} (se esperaba 301 a ${VBIBLIO})"; return 1; fi
+		echo "  ✓ /vbiblioteca redirige a ${VBIBLIO}"
+	fi
 }
 
 mkdir -p "$RAIZ/versiones"
@@ -76,10 +95,13 @@ echo "  armada en $NUEVA"
 decir "3. Cambiar a la versión nueva"
 ln -sfn "$NUEVA" "$RAIZ/actual.nuevo" && mv -T "$RAIZ/actual.nuevo" "$RAIZ/actual"
 [ -n "$ANTERIOR" ] && echo "$ANTERIOR" > "$RAIZ/previa"
+UNIDADES_BIEN=1
+sincronizar_unidades "$NUEVA" || UNIDADES_BIEN=0
 $REINICIAR
 
 decir "4. Prueba de humo"
-if humo "$COMMIT"; then
+if [ "$UNIDADES_BIEN" = 0 ]; then echo "  ✗ las unidades de systemd no quedaron bien (arriba, qué paso falló)"; fi
+if [ "$UNIDADES_BIEN" = 1 ] && humo "$COMMIT"; then
 	decir "Listo: ${COMMIT:0:10} en el aire."
 	# Se conservan las últimas versiones (la actual y la previa nunca se borran).
 	ls -1d "$RAIZ"/versiones/*/ | sed 's:/$::' | head -n "-${CONSERVAR}" | while read -r vieja; do
@@ -91,6 +113,7 @@ fi
 decir "La prueba de humo falló: vuelvo a la versión anterior"
 if [ -n "$ANTERIOR" ]; then
 	ln -sfn "$ANTERIOR" "$RAIZ/actual.nuevo" && mv -T "$RAIZ/actual.nuevo" "$RAIZ/actual"
+	sincronizar_unidades "$ANTERIOR" || echo "  ✗ las unidades de la versión anterior no quedaron bien: systemctl list-timers 'hermesfar*'"
 	$REINICIAR
 	humo "$(cat "$ANTERIOR/COMMIT" 2>/dev/null)" || echo "  ✗ La versión anterior tampoco responde: mirá journalctl -u hermesfar -n 100"
 	echo "  Si la versión nueva aplicó una migración de la base, restaurá el respaldo de recién (receta §7)."

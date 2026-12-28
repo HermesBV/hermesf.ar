@@ -9,5 +9,7 @@ declare namespace App {
 		/** La IP del pedido (la que pasa Caddy) y el navegador, para el registro de accesos. */
 		ip: string;
 		agente: string;
+		/** El pedido llegó al subdominio de la vBiblioteca (HERMESFAR_VBIBLIO_HOST): los enlaces al sitio van completos. */
+		enVbiblio: boolean;
 	}
 }

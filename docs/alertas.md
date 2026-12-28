@@ -4,6 +4,9 @@ Hermes recibe un aviso cuando algo falla, y algunas novedades, por **Telegram**,
 todos. Todo se configura con variables de entorno en `/etc/hermesfar/env` (en el VPS, nunca en el repo), a partir de
 `deploy/env.ejemplo`. El código: `src/lib/alertas.ts`.
 
+**Hasta que Hermes elija un canal**, `HERMESFAR_ALERTAS` queda vacía: no es un error. Las alertas quedan en el registro
+(`journalctl`), y `alertar.ts --probar` lo dice y termina bien.
+
 **Recomendación:** Telegram más email. Telegram llega al instante y es lo más simple de configurar; el email queda como
 registro y como respaldo si Telegram falla. Signal es posible, pero cuesta bastante más (abajo).
 
@@ -14,6 +17,7 @@ registro y como respaldo si Telegram falla. Signal es posible, pero cuesta basta
 | El sitio no responde (dos veces seguidas), y cuando vuelve | error / aviso | la vigilancia, cada 5 minutos |
 | Cualquier tarea programada termina con error (el sitio, el respaldo, el scraper, la vigilancia) | error | systemd (`hermesfar-alerta@`) |
 | El respaldo diario falló, o el último tiene más de 36 horas | error | el respaldo y la vigilancia |
+| El respaldo en la nube falló (`docs/respaldo-nube.md`) | error | systemd (`hermesfar-alerta@`) |
 | El scraper no entiende la página del IIEP, o falló (no publica nada) | error | el scraper |
 | El scraper publicó un informe nuevo | info | el scraper |
 | El IIEP publicó un informe sin Hermes como colaborador (no se publica) | aviso | el scraper |

@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import Icono from '../../components/Icono.astro';
 import { contacto, libro } from '../../lib/contenido.ts';
 import { claseColor } from '../../lib/lomos.ts';
+import { enlaceVbiblio } from '../../lib/enlaces.ts';
 
 const id = /^\d{1,7}$/.test(Astro.params.id || '') ? Number(Astro.params.id) : 0;
 const l = id ? libro(id) : null;
@@ -15,7 +16,7 @@ const pedir = c.correo ? `mailto:${c.correo}?subject=${encodeURIComponent(`vBibl
 ---
 <Base titulo={`${l.titulo} · vBiblioteca`} seccion="vbiblioteca" descripcion={`${l.titulo}, de ${l.autor}. ${l.editorial}${l.anio ? `, ${l.anio}` : ''}. En la biblioteca de Hermes Fernández.`}>
 	<main class="envoltura ficha-pagina">
-		<a class="enlace-volver" href="/vbiblioteca"><Icono nombre="atras" />La biblioteca</a>
+		<a class="enlace-volver" href={enlaceVbiblio()}><Icono nombre="atras" />La biblioteca</a>
 		<article class="ficha">
 			<div class={`ficha__tapa ${claseColor(l, 'decada')}`}>
 				<span class="ficha__tapa-autor">{l.autor}</span>

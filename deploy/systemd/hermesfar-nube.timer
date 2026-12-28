@@ -1,0 +1,10 @@
+[Unit]
+Description=Respaldo de hermesf.ar en la nube, todos los días a las 5:30 (después del respaldo de las 4:30)
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

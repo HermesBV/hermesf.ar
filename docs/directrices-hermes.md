@@ -35,7 +35,9 @@ actualiza acá primero.
   - lugar «IIEP-Macro · FCE-UBA», colaboración;
   - el PDF con el nombre «Informe macroeconómico N <número>.pdf» y la dirección `/escritos/informe-coyuntura-<número>.pdf`.
 - **No se pide más a mano: un scraper mensual dentro de la web** (28/12/2026). → `src/lib/informes.ts`,
-  `scripts/informes.ts`, `hermesfar-informes.timer` (el 15 de cada mes).
+  `scripts/informes.ts`, `hermesfar-informes.timer`.
+  - **Corre el 8 de cada mes**, a las 10 (28/12/2026; Hermes: «los informes del iiep los puede descargar el 8 de cada
+    mes»).
   - Si un mes no hay nada nuevo, no hace nada.
   - Si la página cambia y no la entiende, falla avisando. **Nunca publica algo a medias.**
   - Un informe se publica solo si su PDF dice su número y nombra a Hermes entre los colaboradores. Si no lo nombra, no
@@ -48,9 +50,15 @@ actualiza acá primero.
   - además, el disco, las ráfagas de ingresos fallidos y los cambios de acceso.
 - **Se configura por variables de entorno, con un canal o varios.** Las claves (SMTP, el token del bot) nunca van al
   repo. → `src/lib/alertas.ts`, `docs/alertas.md`.
+- **Sin canal no hay error** (28/12/2026): `HERMESFAR_ALERTAS` queda vacía hasta que Hermes elija uno, y mientras
+  tanto las alertas quedan en el registro. Ni el sitio, ni los timers, ni `alertar.ts --probar` fallan por eso.
 
 ## vBiblioteca
 
+- **Vive en su subdominio, `viblio.hermesf.ar`** (28/12/2026; el nombre lo confirmó Hermes, «viblio», sin la b). Ahí
+  se ve en la raíz; `hermesf.ar/vbiblioteca` redirige con un 301 y los links del sitio apuntan al subdominio. Es
+  configurable (`HERMESFAR_VBIBLIO_HOST`): mientras no esté puesta, vive en `/vbiblioteca`. → `src/middleware.ts`,
+  `src/lib/enlaces.ts`, receta §4.8.
 - **Los lomos se colorean por década** (lo recomendado de la maqueta, 28/12/2026).
 - **El gráfico sigue al color elegido** (por década o por país) y a los filtros (28/12/2026).
 - **Un clic en el título de una columna ordena la tabla; otro clic invierte el orden** (28/12/2026).
@@ -85,3 +93,18 @@ actualiza acá primero.
   (28/12/2026). El usuario del servicio sigue siendo `hermesfar`.
 - **Nadie publica sin Hermes:** el despliegue corre con `sudo` en el VPS, y sudo le pide su contraseña
   (`deploy/publicar.sh`, 28/12/2026). → `docs/despliegue/receta.md`.
+- **Publicar es siempre a mano** (28/12/2026), con `deploy/publicar.sh` y la contraseña de sudo de Hermes: nada se
+  publica solo cuando se pushea. Ni un webhook, ni una acción de GitHub, ni un timer que baje versiones.
+- **Publicar también pone los servicios** (28/12/2026): la instalación deja las unidades de systemd iguales a las de la
+  versión (un timer que cambió se reinicia), y volver atrás las deja como estaban. → `deploy/unidades.sh`.
+- **El respaldo también va a la nube, cifrado** (28/12/2026; Hermes: «conviene q agreguemos respaldo en la nube en otro
+  lado? tipo drive? tendrían q ser cifrados idealmente»): todos los días, a su Google Drive, con restic (cifrado en el
+  VPS) y rclone. La contraseña del repositorio la guarda Hermes en Bitwarden: sin ella no se restaura. Tiene que servir
+  después para ERP-H. → `deploy/nube.sh`, `docs/respaldo-nube.md`.
+- **El repo pasa a privado más adelante**, cuando Hermes lo diga y después de apagar GitHub Pages (28/12/2026). El VPS
+  baja el código con una deploy key de solo lectura, en root. → `docs/despliegue/repo-privado.md`.
+- **Lo aprendido al preparar h-vps** (28/12/2026), para que no haya que corregir a mano:
+  - el Caddyfile del repo viene listo para copiar (sin bloques de prueba; ERP-H, comentado);
+  - los logs de Caddy son del usuario `caddy`, y el Caddyfile se valida como `caddy`, nunca como root;
+  - la clave se genera con `openssl` y se carga con `sed`, sin abrir el archivo;
+  - `env.ejemplo` trae solo `https://hermesf.ar` como origen y las alertas vacías.

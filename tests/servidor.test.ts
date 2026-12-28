@@ -277,6 +277,9 @@ describe('los cambios que pidió Hermes', () => {
 	it('los títulos de la tabla ordenan, y otro clic invierte', async () => {
 		const html = await (await pedir('/vbiblioteca?modo=lista&orden=anio')).text();
 		expect(html).toMatch(/<th aria-sort="ascending"><a class="orden" href="\/vbiblioteca\?modo=lista&amp;orden=anio&amp;dir=desc"/);
+		// El orden invertido es otra página para la caché: un visitante no recibe la del orden anterior.
+		const invertida = await (await pedir('/vbiblioteca?modo=lista&orden=anio&dir=desc')).text();
+		expect(invertida).toMatch(/<th aria-sort="descending">/);
 	});
 
 	it('la ficha de un libro lleva un mail listo para pedirlo, con el hueco para «Soy ____»', async () => {

@@ -18,25 +18,32 @@ Lo que hay en el repo para esto:
 
 | Archivo | Qué es | Dónde va |
 | --- | --- | --- |
-| `deploy/publicar.sh` | Publica una versión desde la PC: `ssh -t h-vps sudo …instalar-version.sh` | se corre en la PC |
+| `deploy/publicar.sh` | Publica una versión desde la PC: entra a `h-vps` y corre con sudo el instalador de esa versión | se corre en la PC |
 | `deploy/volver.sh` | Vuelve a la versión anterior desde la PC | se corre en la PC |
 | `deploy/bajar-respaldos.sh` | Baja los respaldos a la PC (la copia fuera del VPS) | se corre en la PC |
-| `deploy/instalar-version.sh` | Respalda, arma la versión aparte, la cambia de forma atómica, la prueba y, si falla, vuelve sola a la anterior | en el VPS, `/opt/hermesfar/actual/deploy/` |
-| `deploy/volver-atras.sh` | Vuelve a la versión previa (y, si se pide, a la base de un respaldo) | ídem |
-| `deploy/caddy/Caddyfile` | Caddy para hermesf.ar, www, nuevo y ERP-H | `/etc/caddy/Caddyfile` |
+| `deploy/instalar-version.sh` | Respalda, arma la versión aparte, la cambia de forma atómica, pone sus unidades de systemd, la prueba y, si falla, vuelve sola a la anterior | en el VPS, `/opt/hermesfar/instalador/deploy/` (lo pone `publicar.sh`) |
+| `deploy/unidades.sh` | Deja las unidades de systemd iguales a las de una versión (lo usan la instalación y las vueltas atrás) | ídem |
+| `deploy/volver-atras.sh` | Vuelve a la versión previa, con sus unidades (y, si se pide, a la base de un respaldo) | en el VPS, `/opt/hermesfar/actual/deploy/` |
+| `deploy/nube.sh` | Sube los respaldos al Drive de Hermes, cifrados (restic y rclone) | ídem; guía: `docs/respaldo-nube.md` |
+| `deploy/caddy/Caddyfile` | Caddy para hermesf.ar y www, listo para copiar; la vBiblioteca en su subdominio y ERP-H, comentados | `/etc/caddy/Caddyfile` |
 | `deploy/systemd/hermesfar.service` | El sitio, endurecido (solo escribe en `/var/lib/hermesfar`) | `/etc/systemd/system/` |
 | `deploy/systemd/hermesfar-respaldo.{service,timer}` | El respaldo diario, a las 4:30 | ídem |
-| `deploy/systemd/hermesfar-informes.{service,timer}` | El scraper de los informes del IIEP, el 15 de cada mes | ídem |
+| `deploy/systemd/hermesfar-informes.{service,timer}` | El scraper de los informes del IIEP, el 8 de cada mes | ídem |
+| `deploy/systemd/hermesfar-nube.{service,timer}` | El respaldo en la nube, a las 5:30 | ídem |
 | `deploy/systemd/hermesfar-vigilar.{service,timer}` | La vigilancia, cada 5 minutos | ídem |
 | `deploy/systemd/hermesfar-alerta@.service` | Avisa a Hermes cuando cualquiera de las anteriores falla | ídem |
 | `deploy/env.ejemplo` | Las variables, los secretos y los canales de las alertas | `/etc/hermesfar/env` |
+| `deploy/nube.env.ejemplo` | La configuración del respaldo en la nube | `/etc/hermesfar/nube/env` |
+
+Las unidades de systemd las pone la publicación: `instalar-version.sh` copia las que cambiaron, hace `daemon-reload`,
+habilita y arranca los timers nuevos y reinicia los que cambiaron. Volver a una versión deja sus unidades.
 
 ## 1. Entornos
 
 | Entorno | Rama | Dónde corre | URL |
 | --- | --- | --- | --- |
 | Desarrollo | `v2` (después, `main`) | la PC (`npm run dev`) | `http://localhost:4321` |
-| Producción | `v2` hasta que Hermes diga mezclar en `main` | el VPS | `https://hermesf.ar` (y, opcional, `https://nuevo.hermesf.ar` para probar antes) |
+| Producción | `v2` hasta que Hermes diga mezclar en `main` | el VPS | `https://hermesf.ar`; la vBiblioteca, en `https://viblio.hermesf.ar` (§4.8) |
 
 **El sitio viejo** (Quarto) sigue en `https://hermesbv.github.io/hermesf.ar/` y no se toca. **`hermesf.ar` todavía no
 está registrado** (al 28/12/2026, NIC Argentina no lo tiene): no hay un sitio anterior en ese dominio que reemplazar.
@@ -46,7 +53,7 @@ está registrado** (al 28/12/2026, NIC Argentina no lo tiene): no hay un sitio a
 - **El dominio:** Hermes registra `hermesf.ar` en NIC Argentina (https://nic.ar) y delega el DNS en Vultr:
   `ns1.vultr.com` y `ns2.vultr.com`. La delegación puede tardar unas horas.
 - **El DNS en Vultr** (panel de Vultr → Network → DNS → agregar el dominio `hermesf.ar`), con registros `A` a la IP
-  del VPS para `hermesf.ar`, `www` y, si se quiere probar antes, `nuevo`.
+  del VPS para `hermesf.ar`, `www` y `viblio` (la vBiblioteca, §4.8).
 - **El acceso:** la PC Linux de Hermes con su llave ssh cargada en el usuario `fisterra` del VPS, y en `~/.ssh/config`:
   ```
   Host h-vps
@@ -62,14 +69,16 @@ está registrado** (al 28/12/2026, NIC Argentina no lo tiene): no hay un sitio a
 
 Todo vive en `/etc/hermesfar/env` (root, `0640`, grupo `hermesfar`), a partir de `deploy/env.ejemplo`. Nada de esto va
 al repo, que es público; la base (`/var/lib/hermesfar/hermesfar.db`) y los archivos (`/var/lib/hermesfar/media/`)
-tampoco.
+tampoco. El respaldo en la nube tiene su propio archivo, solo para root: `/etc/hermesfar/nube/env`
+(`docs/respaldo-nube.md`).
 
 | Variable | Qué es | Notas |
 | --- | --- | --- |
 | `HERMESFAR_CLAVE` | Cifra los secretos TOTP | `openssl rand -base64 32`, una sola vez. **Guardala también en el gestor de contraseñas:** sin ella, los respaldos con contraseña y código dejan de servir (las llaves de acceso siguen andando) |
-| `HERMESFAR_ORIGEN` | Los orígenes del sitio; el primero, el de los links de invitación | `https://hermesf.ar,https://nuevo.hermesf.ar` |
+| `HERMESFAR_ORIGEN` | El origen del sitio (el de los links de invitación) | `https://hermesf.ar` |
 | `HERMESFAR_RP_ID` | El dominio de las llaves de acceso | Siempre `hermesf.ar` |
-| `HERMESFAR_ALERTAS` y las de cada canal | Las alertas por Telegram, email o Signal | La guía de cada canal: `docs/alertas.md` |
+| `HERMESFAR_VBIBLIO_HOST` | La vBiblioteca en su subdominio | `viblio.hermesf.ar`, cuando estén el DNS y Caddy (§4.8) |
+| `HERMESFAR_ALERTAS` y las de cada canal | Las alertas por Telegram, email o Signal | Vacía hasta que Hermes elija un canal: sin canal no hay error. La guía: `docs/alertas.md` |
 | `NODE_ENV`, `HOST`, `PORT`, `HERMESFAR_DATOS`, `HERMESFAR_DETRAS_DE_PROXY` | Las pone cada unidad de systemd | No se tocan |
 
 ## 4. Preparar el VPS (una vez)
@@ -105,20 +114,22 @@ sudo useradd --system --home /var/lib/hermesfar --shell /usr/sbin/nologin hermes
 sudo mkdir -p /opt/hermesfar /var/lib/hermesfar/media /var/backups/hermesfar /etc/hermesfar /var/log/caddy
 sudo chown -R hermesfar:hermesfar /var/lib/hermesfar /var/backups/hermesfar
 sudo chmod 750 /var/lib/hermesfar /var/backups/hermesfar
+sudo chown -R caddy:caddy /var/log/caddy          # los logs de Caddy son del usuario caddy
 
 # 4.4 El código (la rama v2) y la configuración.
 sudo git clone --branch v2 https://github.com/HermesBV/hermesf.ar.git /opt/hermesfar/repo
 sudo cp /opt/hermesfar/repo/deploy/env.ejemplo /etc/hermesfar/env
-sudo nano /etc/hermesfar/env     # HERMESFAR_CLAVE (openssl rand -base64 32) y los canales de las alertas
 sudo chown root:hermesfar /etc/hermesfar/env && sudo chmod 640 /etc/hermesfar/env
-sudo cp /opt/hermesfar/repo/deploy/systemd/hermesfar* /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable hermesfar hermesfar-respaldo.timer hermesfar-informes.timer hermesfar-vigilar.timer
+CLAVE=$(openssl rand -base64 32)                  # guardala también en Bitwarden
+sudo sed -i "s|^HERMESFAR_CLAVE=.*|HERMESFAR_CLAVE=$CLAVE|" /etc/hermesfar/env
+sudo grep -c '^HERMESFAR_CLAVE=.\{44\}$' /etc/hermesfar/env   # 1
+# El origen ya viene en https://hermesf.ar y las alertas, vacías hasta que Hermes elija un canal (docs/alertas.md).
+# Las unidades de systemd las pone deploy/publicar.sh (§5).
 
-# 4.5 Caddy: el Caddyfile, con el dominio real de ERP-H en lugar de erph.ejemplo.duckdns.org.
+# 4.5 Caddy: el Caddyfile viene listo (hermesf.ar y www). ERP-H y la vBiblioteca en su subdominio están comentados:
+#     se activan sacando los # de su bloque (ERP-H, con su dominio real; la vBiblioteca, en §4.8).
 sudo cp /opt/hermesfar/repo/deploy/caddy/Caddyfile /etc/caddy/Caddyfile
-sudo nano /etc/caddy/Caddyfile   # el dominio de ERP-H; sacar el bloque nuevo.hermesf.ar si no se va a usar
-sudo caddy validate --config /etc/caddy/Caddyfile
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile   # como caddy: validado como root, deja logs de root
 sudo systemctl reload caddy
 
 # 4.6 El cortafuegos (si no estaba por la guía de ERP-H; en Vultr, además, el firewall del panel con 22, 80 y 443).
@@ -128,6 +139,30 @@ sudo apt install -y ufw && sudo ufw allow 22 && sudo ufw allow 80 && sudo ufw al
 echo 'fisterra ALL=(root) NOPASSWD: /usr/bin/tar -C /var/backups -cf - hermesfar' | sudo tee /etc/sudoers.d/hermesfar-respaldos
 sudo chmod 440 /etc/sudoers.d/hermesfar-respaldos && sudo visudo -c
 ```
+
+**4.8 La vBiblioteca en `viblio.hermesf.ar`** (cuando se quiera; hasta entonces vive en `hermesf.ar/vbiblioteca`).
+Ahí se ve en la raíz (`viblio.hermesf.ar/12` es un libro), `hermesf.ar/vbiblioteca` redirige con un 301 y los links del
+sitio apuntan al subdominio. No tiene sesión: el panel y el ingreso siguen en hermesf.ar, y las llaves de acceso no
+cambian.
+
+1. En Vultr (Network → DNS → `hermesf.ar`), un registro `A`: `viblio` → la IP del VPS. Comprobar desde la PC:
+   `dig +short viblio.hermesf.ar`.
+2. En el VPS, el bloque de Caddy y la variable. El Caddyfile del repo trae el bloque comentado: se copia de nuevo (si
+   `/etc/caddy/Caddyfile` tiene algo propio, como ERP-H ya activado, sumar el bloque a mano en lugar de copiar):
+   ```
+   sudo cp /opt/hermesfar/actual/deploy/caddy/Caddyfile /etc/caddy/Caddyfile
+   sudo sed -i 's/^# viblio.hermesf.ar {/viblio.hermesf.ar {/; s/^# \timport hermesfar$/\timport hermesfar/; /^viblio.hermesf.ar {/,/^# }/ s/^# }/}/' /etc/caddy/Caddyfile
+   sudo grep -A2 '^viblio' /etc/caddy/Caddyfile        # viblio.hermesf.ar { import hermesfar }
+   sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+   sudo grep -q '^HERMESFAR_VBIBLIO_HOST=' /etc/hermesfar/env || echo 'HERMESFAR_VBIBLIO_HOST=viblio.hermesf.ar' | sudo tee -a /etc/hermesfar/env
+   sudo systemctl restart hermesfar
+   ```
+3. Probar: `curl -sI https://hermesf.ar/vbiblioteca` (301 a `https://viblio.hermesf.ar/`) y abrir el subdominio.
+
+Para volver atrás: un `#` delante de `HERMESFAR_VBIBLIO_HOST` en `/etc/hermesfar/env` y reiniciar. Ojo: los
+navegadores recuerdan un 301, así que conviene no cambiarle el nombre al subdominio después.
+
+**4.9 El respaldo en la nube:** `docs/respaldo-nube.md` (los programas, conectar Drive, la contraseña en Bitwarden).
 
 **La memoria:** el plan es de 1 GB, y el swap de §4.0 cubre los picos del armado. **Si un armado se queda sin memoria**
 (`instalar-version.sh` corta en `npm ci` o en el build, o `journalctl -k` muestra «Out of memory»), se pasa al plan de
@@ -141,12 +176,13 @@ de ERP-H, que pelearía por los puertos 80 y 443). ERP-H se levanta con `docker 
 ## 5. Primera instalación
 
 1. **El DNS:** con el dominio delegado en Vultr (§2), comprobar desde la PC: `dig +short hermesf.ar` da la IP del VPS.
-2. **Publicar**, desde la PC, en la carpeta del repo:
+2. **Publicar**, desde la PC, en la carpeta del repo y con la rama al día:
    ```
+   git pull
    deploy/publicar.sh v2
    ```
-   sudo pide la contraseña de Hermes. Termina con «Listo: <commit> en el aire» y la prueba de humo en verde. La base
-   nace vacía.
+   sudo pide la contraseña de Hermes. La publicación pone las unidades de systemd (y habilita los timers) y termina con
+   «Listo: <commit> en el aire» y la prueba de humo en verde. La base nace vacía.
 3. **Importar el contenido del sitio viejo y traer los informes nuevos**, en el VPS:
    ```
    ssh h-vps
@@ -180,7 +216,12 @@ deploy/publicar.sh v2         # o un tag, o un commit
 ```
 
 La instalación respalda la base, arma la versión aparte (el sitio sigue andando con la anterior mientras tanto), la
-cambia de forma atómica y la prueba. Si la prueba falla, vuelve sola a la anterior y lo dice.
+cambia de forma atómica, pone sus unidades de systemd y la prueba. Si la prueba falla, vuelve sola a la anterior (con
+sus unidades) y lo dice.
+
+`publicar.sh` corre siempre el instalador de la versión que se instala, no el de la que está andando: un cambio en la
+instalación o en un timer rige desde esa misma publicación. **Publicar es siempre a mano**, con este script y la
+contraseña de sudo de Hermes: nada se publica solo cuando se pushea.
 
 ## 7. Verificación en vivo
 
@@ -197,7 +238,7 @@ cambia de forma atómica y la prueba. Si la prueba falla, vuelve sola a la anter
   - abrir Biblioteca, Préstamos y Contenido;
   - guardar un cambio chico y ver que aparece en el sitio;
   - generar una invitación y anularla.
-- **Los timers:** `systemctl list-timers 'hermesfar*'` muestra el respaldo, los informes y la vigilancia.
+- **Los timers:** `systemctl list-timers 'hermesfar*'` muestra el respaldo, la nube, los informes y la vigilancia.
 - **Logs:** `journalctl -u hermesfar -n 100` (sin errores nuevos) y `/var/log/caddy/hermesfar.log`.
 - **Memoria:** `systemctl status hermesfar` (el tope es 400 MB; lo normal, menos de 150).
 - **Período de observación:** 30 minutos después de la primera instalación; 5 minutos después de una actualización.
@@ -213,7 +254,8 @@ Hermes.
    ```
    deploy/volver.sh
    ```
-   Vuelve a la versión previa en segundos (las últimas 5 quedan en `/opt/hermesfar/versiones/`).
+   Vuelve a la versión previa en segundos, con sus unidades de systemd (las últimas 5 versiones quedan en
+   `/opt/hermesfar/versiones/`).
 3. **Si además hay que volver la base** (una migración que rompió algo, o una importación equivocada): elegir el
    respaldo (`ssh h-vps sudo ls /var/backups/hermesfar`; `instalar-version.sh` hace uno justo antes de cada instalación)
    y:
@@ -250,6 +292,9 @@ Hermes.
   ```
   Usa la única regla de sudo sin contraseña (§4.7), que permite exactamente ese `tar` de solo lectura. Además, activar
   los respaldos automáticos de Vultr (Backups, en el panel del VPS).
+- **En la nube**, todos los días a las 5:30 (`hermesfar-nube.timer`): los respaldos de `/var/backups/hermesfar`,
+  cifrados en el VPS, a una carpeta del Google Drive de Hermes, con restic. Se conservan 14 días, 8 semanas y 12 meses.
+  Configurarlo y restaurar: `docs/respaldo-nube.md`. La contraseña del repositorio va en Bitwarden.
 - **Restaurar en un VPS nuevo:**
   1. preparar el VPS (§4) y publicar (§5.2);
   2. `sudo systemctl stop hermesfar`;
@@ -265,7 +310,8 @@ Hermes.
 | Timer | Cuándo | Qué hace | Si falla |
 | --- | --- | --- | --- |
 | `hermesfar-respaldo` | todos los días a las 4:30 | Respalda la base y `media/` | Alerta «El respaldo diario falló» |
-| `hermesfar-informes` | el 15 de cada mes a las 10 | Busca informes nuevos del IIEP; si hay, los baja, los verifica y los publica (y avisa) | Alerta; no publica nada a medias |
+| `hermesfar-nube` | todos los días a las 5:30 | Sube los respaldos a Drive, cifrados, y aplica la retención (los domingos, además, verifica) | Alerta «Falló hermesfar-nube.service»; sin configurar, no hace nada |
+| `hermesfar-informes` | el 8 de cada mes a las 10 | Busca informes nuevos del IIEP; si hay, los baja, los verifica y los publica (y avisa) | Alerta; no publica nada a medias |
 | `hermesfar-vigilar` | cada 5 minutos | Revisa: el sitio responde, el respaldo es reciente, queda disco, no hay una ráfaga de ingresos fallidos, el scraper corrió, la base está sana | Avisa lo que encuentre |
 
 Cualquiera de estas unidades que termine con error dispara `hermesfar-alerta@`, que avisa por los canales configurados.
@@ -282,6 +328,16 @@ Ensayado en local, con los mismos scripts y en carpetas temporales:
     Hermes como colaborador;
   - las alertas con canales falsos (archivo, un Telegram, un Signal y un SMTP locales);
   - `systemd-analyze verify` de las unidades nuevas.
+- **Las correcciones de la instalación en h-vps (28/12/2026):**
+  - la instalación completa sobre las unidades copiadas a mano en §4.4, con el instalador tomado de la versión nueva
+    (como `publicar.sh`): puso las unidades de la nube, cambió el timer de los informes y lo reinició;
+  - una versión rota que además cambiaba un timer: volvió sola, con el timer como estaba;
+  - una versión que cambiaba un timer y andaba, y después `volver-atras.sh`: el timer volvió a como estaba;
+  - la vBiblioteca en su subdominio: la prueba de humo la pidió con ese nombre y comprobó el 301 de `/vbiblioteca`;
+  - el clon por ssh, como con el repo privado (`docs/despliegue/repo-privado.md`), con un ssh falso;
+  - `deploy/unidades.sh` (`tests/unidades.test.ts`), el respaldo en la nube contra un remoto falso
+    (`tests/nube.test.ts`) y el subdominio (`tests/vbiblio.test.ts`);
+  - `systemd-analyze verify` de las unidades de la nube y de los informes.
 
 Sin ensayar, porque hace falta el VPS:
 
@@ -292,8 +348,13 @@ Sin ensayar, porque hace falta el VPS:
 - **El DNS de Vultr.**
 - **La regla de sudo de §4.7.**
 - **Los canales reales de las alertas.**
+- **Drive de verdad** (el flujo de `rclone authorize`) y la unidad de la nube con su endurecimiento.
+- **El subdominio de la vBiblioteca** con su certificado.
 
 La primera vez en el VPS, anotar en el registro todo lo que difiera de esta receta.
+
+**Más adelante, el repo privado:** cuando Hermes apague GitHub Pages, los pasos (y el orden) para pasar el repo a
+privado con una deploy key de solo lectura en el VPS están en `docs/despliegue/repo-privado.md`.
 
 ## 12. Errores conocidos
 
@@ -309,5 +370,9 @@ La primera vez en el VPS, anotar en el registro todo lo que difiera de esta rece
 | Un escrito nuevo no muestra los minutos de lectura, o el scraper dice «¿falta pdftotext?» | Falta `pdftotext` | `sudo apt install poppler-utils` |
 | `ssh h-vps` (o `deploy/publicar.sh`) se queda colgado sin pedir nada | El agente de llaves de GNOME espera una ventana que no aparece | `IdentityAgent none` en el bloque `Host h-vps` de `~/.ssh/config` (§2): la frase se pide en la terminal |
 | `fallocate` dice «Text file busy», o `/etc/fstab` tiene dos líneas de `/swapfile` | Se corrió §4.0 con el swap de Vultr ya activo | No hace falta crear nada (`swapon --show`); borrar la línea repetida de `/etc/fstab` con `sudo nano /etc/fstab` |
+| Caddy no arranca, o el log dice «permission denied» en `/var/log/caddy/hermesfar.log` | El Caddyfile se validó como root y los logs quedaron de root | `sudo chown -R caddy:caddy /var/log/caddy` y `sudo systemctl restart caddy`; validar siempre con `sudo -u caddy caddy validate …` (§4.5) |
+| `alertar.ts --probar` dice «No hay ningún canal elegido» | `HERMESFAR_ALERTAS` vacío: lo de fábrica hasta que Hermes elija | No es un error. Para elegir uno: `docs/alertas.md` |
+| Llega «Falló hermesfar-nube.service» | El token de Drive, la contraseña del repositorio o Drive lleno | `journalctl -u hermesfar-nube -n 30`; la tabla de `docs/respaldo-nube.md` |
+| `viblio.hermesf.ar` no abre, o `hermesf.ar/vbiblioteca` redirige a un sitio que no carga | Falta el registro `A` de `viblio`, o el bloque de Caddy, o se puso la variable antes | §4.8, en orden; mientras tanto, un `#` delante de `HERMESFAR_VBIBLIO_HOST` y reiniciar |
 | Caddy no saca el certificado | El dominio no está delegado en Vultr todavía, o los puertos 80 y 443 están cerrados (en `ufw` o en el firewall de Vultr) | `dig +short hermesf.ar`, el panel de Vultr y `journalctl -u caddy -n 50` |
 | ERP-H no abre después de instalar este Caddy | Su contenedor no está corriendo o sigue con su Caddy propio | `sudo docker compose ps` en `/opt/erp-h`; §8.5 |

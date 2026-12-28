@@ -9,7 +9,8 @@ import fraunces from '../fuentes/fraunces.woff2?url';
 import sourceSans from '../fuentes/source-sans-3.woff2?url';
 import Icono from '../components/Icono.astro';
 import { contacto } from '../lib/contenido.ts';
-import { SERIES_MACRO } from '../lib/enlaces.ts';
+import { SERIES_MACRO, enlaceSitio, enlaceVbiblio } from '../lib/enlaces.ts';
+import { origenCanonico, rpId, vbiblioHost } from '../lib/config.ts';
 
 interface Props {
 	titulo: string;
@@ -23,17 +24,26 @@ interface Props {
 const { titulo, descripcion = 'Hermes Fernández: sociología, economía y datos. Escritos, presentaciones y su biblioteca.', seccion = '', privada = false } = Astro.props;
 const usuario = Astro.locals.usuario;
 const c = contacto();
+// En el subdominio de la vBiblioteca, «/» es la vBiblioteca: los enlaces al sitio principal van completos.
+const enVbiblio = Astro.locals.enVbiblio;
+const sitio = (ruta: string): string => enlaceSitio(ruta, enVbiblio);
 const SECCIONES = [
-	['inicio', '/', 'Inicio'],
-	['cv', '/cv', 'CV'],
-	['escritos', '/escritos', 'Escritos'],
-	['presentaciones', '/presentaciones', 'Presentaciones'],
-	['vbiblioteca', '/vbiblioteca', 'vBiblioteca'],
+	['inicio', sitio('/'), 'Inicio'],
+	['cv', sitio('/cv'), 'CV'],
+	['escritos', sitio('/escritos'), 'Escritos'],
+	['presentaciones', sitio('/presentaciones'), 'Presentaciones'],
+	['vbiblioteca', enlaceVbiblio(), 'vBiblioteca'],
 ] as const;
-const canonica = new URL(Astro.url.pathname, Astro.site).href;
+// La dirección canónica sale del origen que se lee al arrancar (HERMESFAR_ORIGEN), no de `site`: el build del VPS
+// corre sin el entorno, y `site` quedaría en localhost.
+const canonica = seccion === 'vbiblioteca'
+	? new URL(enlaceVbiblio(Astro.url.pathname.replace(/^\/vbiblioteca/, '')), origenCanonico).href
+	: new URL(Astro.url.pathname, origenCanonico).href;
+// El tema elegido se recuerda también entre hermesf.ar y el subdominio de la vBiblioteca (una cookie del dominio).
+const dominioTema = vbiblioHost ? rpId : undefined;
 ---
 <!doctype html>
-<html lang="es">
+<html lang="es" data-dominio-tema={dominioTema}>
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -54,7 +64,7 @@ const canonica = new URL(Astro.url.pathname, Astro.site).href;
 	<a class="saltar" href="#contenido">Saltar al contenido</a>
 	<header class="barra">
 		<div class="envoltura barra__dentro">
-			<a class="marca" href="/"><span class="marca__sello">hf</span><span class="marca__nombre">Hermes Fernández</span></a>
+			<a class="marca" href={sitio("/")}><span class="marca__sello">hf</span><span class="marca__nombre">Hermes Fernández</span></a>
 			<nav class="navegacion" aria-label="Secciones">
 				{SECCIONES.map(([clave, href, texto]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}>{texto}</a>)}
 			</nav>
@@ -78,8 +88,8 @@ const canonica = new URL(Astro.url.pathname, Astro.site).href;
 				{c.linkedin && <a href={c.linkedin} rel="me noopener">LinkedIn</a>}
 				{c.github && <a href={c.github} rel="me noopener">GitHub</a>}
 				{usuario
-					? <a class="pie__acceso" href="/panel"><Icono nombre="llave" />Panel</a>
-					: <a class="pie__acceso" href="/ingresar" rel="nofollow"><Icono nombre="llave" />Acceso</a>}
+					? <a class="pie__acceso" href={sitio("/panel")}><Icono nombre="llave" />Panel</a>
+					: <a class="pie__acceso" href={sitio("/ingresar")} rel="nofollow"><Icono nombre="llave" />Acceso</a>}
 			</div>
 		</footer>
 	)}

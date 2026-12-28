@@ -2,10 +2,12 @@
  * La configuración del sitio, de las variables de entorno. En el VPS viven en /etc/hermesfar/env, nunca en git.
  *
  * - HERMESFAR_DATOS: la carpeta de la base y de los archivos (en local, ./datos).
- * - HERMESFAR_ORIGEN: los orígenes públicos, separados por coma; el primero es el canónico
- *   (en el VPS, «https://hermesf.ar,https://nuevo.hermesf.ar»).
+ * - HERMESFAR_ORIGEN: los orígenes públicos, separados por coma; el primero es el canónico (en el VPS,
+ *   «https://hermesf.ar»).
  * - HERMESFAR_RP_ID: el dominio de las llaves de acceso (por omisión, el del origen canónico). Con «hermesf.ar», una
- *   llave creada en nuevo.hermesf.ar sigue sirviendo en hermesf.ar.
+ *   llave sirve en hermesf.ar y en cualquiera de sus subdominios.
+ * - HERMESFAR_VBIBLIO_HOST: el nombre de la vBiblioteca en su propio subdominio (en el VPS, «viblio.hermesf.ar»). Ahí
+ *   se ve en la raíz, y hermesf.ar/vbiblioteca redirige. Sin la variable, la vBiblioteca vive en /vbiblioteca.
  * - HERMESFAR_CLAVE: 32 bytes en base64 que cifran los secretos TOTP. En local, si falta, se genera una y se guarda en
  *   la carpeta de datos.
  */
@@ -30,6 +32,11 @@ export const origenes = (process.env.HERMESFAR_ORIGEN || 'http://localhost:4321'
 export const origenCanonico = origenes[0];
 export const rpId = process.env.HERMESFAR_RP_ID || new URL(origenCanonico).hostname;
 export const rpNombre = 'hermesf.ar';
+
+/** El subdominio de la vBiblioteca (con el puerto, si lo tiene), en minúsculas; vacío si vive en /vbiblioteca. */
+export const vbiblioHost = (process.env.HERMESFAR_VBIBLIO_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+/** El origen de la vBiblioteca en su subdominio, con el mismo protocolo que el sitio. */
+export const vbiblioOrigen = vbiblioHost ? `${new URL(origenCanonico).protocol}//${vbiblioHost}` : '';
 
 /** Prepara las carpetas de datos (la base, media/ y sus variantes). */
 export const prepararCarpetas = (): void => {

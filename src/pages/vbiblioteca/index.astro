@@ -4,6 +4,7 @@ import Icono from '../../components/Icono.astro';
 import Lomo from '../../components/Lomo.astro';
 import { DECADAS, ORDENES, PAISES_COLOR, decadaDe, filtrarLibros, libros, pagina, paises, type Filtros, type Libro, type Orden } from '../../lib/contenido.ts';
 import { claseColor, modoColor } from '../../lib/lomos.ts';
+import { enlaceVbiblio } from '../../lib/enlaces.ts';
 import { markdown } from '../../lib/markdown.ts';
 import { normalizar } from '../../lib/texto.ts';
 
@@ -47,7 +48,7 @@ const con = (cambios: Record<string, string | undefined>): string => {
 	const u = new URLSearchParams(p);
 	for (const [k, v] of Object.entries(cambios)) v ? u.set(k, v) : u.delete(k);
 	const s = u.toString();
-	return `/vbiblioteca${s ? `?${s}` : ''}`;
+	return enlaceVbiblio(s ? `?${s}` : '');
 };
 const buscable = (t: string, a: string, e: string): string => normalizar(`${t} ${a} ${e}`);
 
@@ -83,7 +84,7 @@ const ariaOrden = (k: Orden) => (orden === k ? (dir === 'desc' ? 'descending' : 
 			{color === 'decada' && <div class="leyenda-color"><span>Más viejo</span><span>{DECADAS.slice(1).map((_, j) => <i class={`c-d${j + 1}`} />)}</span><span>más nuevo</span></div>}
 		</section>
 
-		<form class="buscador" method="get" action="/vbiblioteca" data-buscador>
+		<form class="buscador" method="get" action={enlaceVbiblio()} data-buscador>
 			<div class="buscador__fila">
 				<label class="buscador__caja"><Icono nombre="lupa" /><span class="solo-lector">Buscar</span>
 					<input class="entrada" id="busqueda" name="q" type="search" placeholder="Título, autor o editorial" value={filtros.q} autocomplete="off" maxlength="100">
@@ -128,7 +129,7 @@ const ariaOrden = (k: Orden) => (orden === k ? (dir === 'desc' ? 'descending' : 
 		{lista.length === 0 && (
 			<div class="caja caja--vacia" data-vacio>
 				<p class="caja__titulo">No hay libros con esa búsqueda</p>
-				<p class="caja__nota"><a href="/vbiblioteca">Ver todos</a></p>
+				<p class="caja__nota"><a href={enlaceVbiblio()}>Ver todos</a></p>
 			</div>
 		)}
 
@@ -147,7 +148,7 @@ const ariaOrden = (k: Orden) => (orden === k ? (dir === 'desc' ? 'descending' : 
 					<tbody>
 						{lista.map((l) => (
 							<tr data-buscar={buscable(l.titulo, l.autor, l.editorial)} data-grupo={grupoDe(l)}>
-								<td class={`col-titulo ${claseColor(l, color)}`}><i /><a href={`/vbiblioteca/${l.id}`}>{l.titulo}</a></td>
+								<td class={`col-titulo ${claseColor(l, color)}`}><i /><a href={enlaceVbiblio(`/${l.id}`)}>{l.titulo}</a></td>
 								<td>{l.autor}</td><td>{l.editorial}</td><td class="col-anio">{l.anio ?? ''}</td><td>{l.pais}</td>
 								<td>{l.prestado ? <span class="estado estado--prestado">Prestado</span> : <span class="estado estado--casa">En casa</span>}</td>
 							</tr>
@@ -157,7 +158,7 @@ const ariaOrden = (k: Orden) => (orden === k ? (dir === 'desc' ? 'descending' : 
 				<ul class="lista-tarjetas">
 					{lista.map((l) => (
 						<li class={`libro-renglon ${claseColor(l, color)}`} data-buscar={buscable(l.titulo, l.autor, l.editorial)}>
-							<i /><a href={`/vbiblioteca/${l.id}`}><b>{l.titulo}</b><small>{l.autor}{l.anio && ` · ${l.anio}`} {l.prestado ? <span class="estado estado--prestado">Prestado</span> : <span class="estado estado--casa">En casa</span>}</small></a>
+							<i /><a href={enlaceVbiblio(`/${l.id}`)}><b>{l.titulo}</b><small>{l.autor}{l.anio && ` · ${l.anio}`} {l.prestado ? <span class="estado estado--prestado">Prestado</span> : <span class="estado estado--casa">En casa</span>}</small></a>
 						</li>
 					))}
 				</ul>
