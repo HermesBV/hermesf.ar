@@ -18,6 +18,8 @@
 # - HERMESFAR_NUBE_ORIGEN: lo que se sube (por omisión, /var/backups/hermesfar).
 # - HERMESFAR_NUBE_ETIQUETA: la etiqueta de las instantáneas (por omisión, hermesfar).
 # - HERMESFAR_NUBE_RETENCION: qué instantáneas se conservan (por omisión, las de 14 días, 8 semanas y 12 meses).
+# - HERMESFAR_NUBE_ESTADO: dónde deja su estado para la vigilancia (por omisión, /var/lib/hermesfar-nube/estado):
+#   {"estado":"ok"|"sin-configurar","cuando":"…"}, legible por todos, sin secretos. scripts/vigilar.ts lo lee.
 #
 # Para ERP-H: el mismo script, con su propio archivo de entorno (otro repositorio, otra contraseña y su ORIGEN).
 set -euo pipefail
@@ -27,9 +29,19 @@ ORIGEN="${HERMESFAR_NUBE_ORIGEN:-/var/backups/hermesfar}"
 ETIQUETA="${HERMESFAR_NUBE_ETIQUETA:-hermesfar}"
 RETENCION="${HERMESFAR_NUBE_RETENCION:---keep-daily 14 --keep-weekly 8 --keep-monthly 12}"
 RESTIC="${HERMESFAR_RESTIC:-restic}"
+ESTADO="${HERMESFAR_NUBE_ESTADO:-/var/lib/hermesfar-nube/estado}"
+
+# El estado para la vigilancia. Si no se puede escribir, no corta el respaldo: la vigilancia lo va a notar igual.
+anotar_estado() {
+	mkdir -p "$(dirname "$ESTADO")" 2>/dev/null
+	{ printf '{"estado":"%s","cuando":"%s"}\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$ESTADO.nuevo" \
+		&& chmod 644 "$ESTADO.nuevo" && mv -f "$ESTADO.nuevo" "$ESTADO"; } 2>/dev/null \
+		|| echo "Ojo: no se pudo anotar el estado en ${ESTADO}." >&2
+}
 
 if [ -z "$REPO" ]; then
 	echo "La nube no está configurada (falta HERMESFAR_NUBE_REPO): no se sube nada. Ver docs/respaldo-nube.md."
+	[ -z "${1:-}" ] && anotar_estado sin-configurar
 	exit 0
 fi
 if [ -z "${RESTIC_PASSWORD_FILE:-}${RESTIC_PASSWORD:-}" ]; then
@@ -84,4 +96,5 @@ if [ "$(date +%u)" = 7 ] || [ -n "${HERMESFAR_NUBE_VERIFICAR:-}" ]; then
 	"$RESTIC" check --quiet --read-data-subset 10%
 fi
 
+anotar_estado ok
 echo "Listo: $("$RESTIC" snapshots --tag "$ETIQUETA" --json | grep -o '"short_id"' | wc -l) instantáneas en la nube."

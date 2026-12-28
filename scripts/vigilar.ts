@@ -6,21 +6,32 @@
  * - queda poco disco (menos del 10 % o de 1 GB);
  * - hubo más de 30 ingresos fallidos en la última hora (alguien probando contraseñas);
  * - el scraper de informes no corrió bien en los últimos 40 días;
- * - una vez por día, si la base no pasa la verificación rápida (quick_check).
+ * - una vez por día, si la base no pasa la verificación rápida (quick_check);
+ * - el respaldo en la nube: si está configurado y no sube hace más de 3 días, un error por día mientras siga así; si no
+ *   está configurado, un aviso por semana.
  *
  *   node scripts/vigilar.ts
  *
- * Variables: HERMESFAR_PUERTO (4321), HERMESFAR_RESPALDOS (/var/backups/hermesfar), más las de la base y las alertas.
+ * Variables: HERMESFAR_PUERTO (4321), HERMESFAR_RESPALDOS (/var/backups/hermesfar), HERMESFAR_NUBE_ESTADO
+ * (/var/lib/hermesfar-nube/estado, lo escribe deploy/nube.sh), más las de la base y las alertas.
  */
 
-import { existsSync, readdirSync, statfsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statfsSync } from 'node:fs';
 import { avisar } from '../src/lib/alertas.ts';
 import { carpetaDatos } from '../src/lib/config.ts';
 import { db } from '../src/lib/db.ts';
 
 const PUERTO = process.env.HERMESFAR_PUERTO || '4321';
 const RESPALDOS = process.env.HERMESFAR_RESPALDOS || '/var/backups/hermesfar';
+const NUBE = process.env.HERMESFAR_NUBE_ESTADO || '/var/lib/hermesfar-nube/estado';
 const HORA = 3600_000;
+const DIA = 24 * HORA;
+
+/** ¿Pasó más de `plazo` desde la última vez que se anotó `clave`? (Para no repetir un aviso antes de tiempo.) */
+const pasoDesde = (clave: string, plazo: number): boolean => {
+	const fila = leer(clave);
+	return !fila || Date.now() - new Date(fila.cuando).getTime() > plazo;
+};
 
 const leer = (clave: string): { valor: string; cuando: string } | null =>
 	(db().prepare('SELECT valor, cuando FROM vigilancia WHERE clave = ?').get(clave) as { valor: string; cuando: string } | undefined) ?? null;
@@ -95,6 +106,23 @@ if (!verificada || Date.now() - new Date(verificada.cuando).getTime() > 24 * HOR
 	const r = db().pragma('quick_check', { simple: true });
 	anotar('base-verificada', String(r));
 	if (r !== 'ok') { await avisar({ nivel: 'error', asunto: 'La base no pasa la verificación', detalle: String(r), clave: 'base-rota' }); avisos.push('base'); }
+}
+
+// 7. El respaldo en la nube. deploy/nube.sh deja su estado en un archivo; sin el archivo, nunca corrió configurado.
+let nube: { estado?: string; cuando?: string } = {};
+try { nube = JSON.parse(readFileSync(NUBE, 'utf8')); } catch { /* sin archivo: como sin configurar */ }
+if (nube.estado === 'ok') {
+	const ultima = new Date(nube.cuando || 0);
+	if (!(Date.now() - ultima.getTime() <= 3 * DIA) && pasoDesde('nube-vieja-avisado', DIA)) {
+		anotar('nube-vieja-avisado', 'si');
+		const cuando = Number.isNaN(ultima.getTime()) ? 'no se sabe cuándo' : ultima.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+		await avisar({ nivel: 'error', asunto: 'El respaldo en la nube no sube hace más de 3 días', detalle: `La última subida: ${cuando}. Mirá: journalctl -u hermesfar-nube -n 30 (docs/respaldo-nube.md).`, clave: 'nube-vieja' });
+		avisos.push('nube sin subir');
+	}
+} else if (pasoDesde('nube-sin-configurar-avisado', 7 * DIA)) {
+	anotar('nube-sin-configurar-avisado', 'si');
+	await avisar({ nivel: 'aviso', asunto: 'El respaldo en la nube no está configurado', detalle: 'Los respaldos quedan solo en el VPS (y en tu PC, si los bajás). Para configurarlo: docs/respaldo-nube.md. Este aviso se repite una vez por semana.', clave: 'nube-sin-configurar' });
+	avisos.push('nube sin configurar');
 }
 
 console.log(`Vigilancia: el sitio ${responde ? 'responde' : 'NO responde'}${avisos.length ? ` · avisos: ${avisos.join(', ')}` : ' · todo en orden'}.`);

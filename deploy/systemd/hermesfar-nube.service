@@ -14,6 +14,9 @@ Environment=HOME=/var/cache/hermesfar-nube XDG_CACHE_HOME=/var/cache/hermesfar-n
 ExecStart=/bin/bash /opt/hermesfar/actual/deploy/nube.sh
 CacheDirectory=hermesfar-nube
 CacheDirectoryMode=0700
+# El estado para la vigilancia (ok o sin configurar, y cuándo): lo lee hermesfar-vigilar, que corre como hermesfar.
+StateDirectory=hermesfar-nube
+StateDirectoryMode=0755
 UMask=0077
 Nice=10
 IOSchedulingClass=idle

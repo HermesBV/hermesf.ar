@@ -312,7 +312,7 @@ Hermes.
 | `hermesfar-respaldo` | todos los días a las 4:30 | Respalda la base y `media/` | Alerta «El respaldo diario falló» |
 | `hermesfar-nube` | todos los días a las 5:30 | Sube los respaldos a Drive, cifrados, y aplica la retención (los domingos, además, verifica) | Alerta «Falló hermesfar-nube.service»; sin configurar, no hace nada |
 | `hermesfar-informes` | el 8 de cada mes a las 10 | Busca informes nuevos del IIEP; si hay, los baja, los verifica y los publica (y avisa) | Alerta; no publica nada a medias |
-| `hermesfar-vigilar` | cada 5 minutos | Revisa: el sitio responde, el respaldo es reciente, queda disco, no hay una ráfaga de ingresos fallidos, el scraper corrió, la base está sana | Avisa lo que encuentre |
+| `hermesfar-vigilar` | cada 5 minutos | Revisa: el sitio responde, el respaldo es reciente, queda disco, no hay una ráfaga de ingresos fallidos, el scraper corrió, la base está sana, la nube subió en los últimos 3 días (o, si no está configurada, lo recuerda una vez por semana) | Avisa lo que encuentre |
 
 Cualquiera de estas unidades que termine con error dispara `hermesfar-alerta@`, que avisa por los canales configurados.
 El scraper también se puede correr a mano (§5.3), y con `--ver` muestra lo que publicaría sin tocar nada.

@@ -18,6 +18,8 @@ registro y como respaldo si Telegram falla. Signal es posible, pero cuesta basta
 | Cualquier tarea programada termina con error (el sitio, el respaldo, el scraper, la vigilancia) | error | systemd (`hermesfar-alerta@`) |
 | El respaldo diario falló, o el último tiene más de 36 horas | error | el respaldo y la vigilancia |
 | El respaldo en la nube falló (`docs/respaldo-nube.md`) | error | systemd (`hermesfar-alerta@`) |
+| El respaldo en la nube no sube hace más de 3 días | error | la vigilancia (a lo sumo una vez por día) |
+| El respaldo en la nube no está configurado | aviso | la vigilancia (una vez por semana) |
 | El scraper no entiende la página del IIEP, o falló (no publica nada) | error | el scraper |
 | El scraper publicó un informe nuevo | info | el scraper |
 | El IIEP publicó un informe sin Hermes como colaborador (no se publica) | aviso | el scraper |

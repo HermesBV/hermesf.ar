@@ -101,6 +101,8 @@ actualiza acá primero.
   lado? tipo drive? tendrían q ser cifrados idealmente»): todos los días, a su Google Drive, con restic (cifrado en el
   VPS) y rclone. La contraseña del repositorio la guarda Hermes en Bitwarden: sin ella no se restaura. Tiene que servir
   después para ERP-H. → `deploy/nube.sh`, `docs/respaldo-nube.md`.
+  - **La vigilancia lo mira** (28/12/2026): configurado y sin subir hace más de 3 días, un error (uno por día mientras
+    siga); sin configurar, un aviso por semana. → `scripts/vigilar.ts`.
 - **El repo pasa a privado más adelante**, cuando Hermes lo diga y después de apagar GitHub Pages (28/12/2026). El VPS
   baja el código con una deploy key de solo lectura, en root. → `docs/despliegue/repo-privado.md`.
 - **Lo aprendido al preparar h-vps** (28/12/2026), para que no haya que corregir a mano:

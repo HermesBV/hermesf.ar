@@ -9,6 +9,12 @@ no se puede abrir nada, ni siquiera desde la cuenta de Google.
 - **rclone** es el que habla con Drive: restic lo usa por debajo.
 - **El script:** `deploy/nube.sh`, que corre `hermesfar-nube.timer`. Si falla, llega la alerta «Falló
   hermesfar-nube.service».
+- **La vigilancia** (cada 5 minutos) lo mira también:
+  - configurado y sin subir hace más de 3 días: un error, que se repite una vez por día mientras siga así;
+  - sin configurar: un aviso por semana.
+
+  Lo sabe por el estado que deja `nube.sh` en `/var/lib/hermesfar-nube/estado`, legible por todos y sin secretos:
+  `ok` o `sin-configurar`, con la fecha.
 
 ## Por qué restic con rclone
 
@@ -89,6 +95,7 @@ systemctl list-timers hermesfar-nube.timer       # la próxima, mañana a las 5:
 ```
 
 Mientras no esté configurado, el timer corre igual y no hace nada: dice «La nube no está configurada» y termina bien.
+La vigilancia lo recuerda con un aviso por semana.
 
 ## Ver lo que hay y restaurar
 
@@ -133,6 +140,9 @@ Drive): `tests/nube.test.ts`.
 - **Restaurar:** la base restaurada abre y tiene sus libros.
 - **Con otra contraseña** no se lee nada.
 - **La retención y la verificación** funcionan.
+- **El estado para la vigilancia:** `sin-configurar` u `ok`; una subida que falla no lo toca.
+- **La vigilancia** (`tests/vigilar.test.ts`): el aviso semanal sin configurar, nada si está al día, y el error diario
+  a los 3 días sin subir.
 
 Sin ensayar, porque hacen falta el VPS y la cuenta de Hermes: Drive de verdad, el flujo de `rclone authorize` y la
 unidad de systemd con su endurecimiento. **Ensayar una restauración cada tres meses**, en una carpeta aparte: que la
@@ -160,13 +170,15 @@ El mismo script sirve: otro repositorio, otra contraseña y su propia carpeta de
    HERMESFAR_NUBE_REPO=rclone:drive:respaldos/erp-h
    HERMESFAR_NUBE_ORIGEN=/var/backups/erp-h
    HERMESFAR_NUBE_ETIQUETA=erp-h
+   HERMESFAR_NUBE_ESTADO=/var/lib/erph-nube/estado
    RESTIC_PASSWORD_FILE=/etc/erp-h/nube/clave-restic
    RCLONE_CONFIG=/etc/hermesfar/nube/rclone.conf
    ```
    Y su contraseña en `/etc/erp-h/nube/clave-restic`, también en Bitwarden.
 2. Una copia de `deploy/systemd/hermesfar-nube.service` como `/etc/systemd/system/erph-nube.service`, con
    `EnvironmentFile=-/etc/erp-h/nube/env` y `ReadWritePaths=/etc/hermesfar/nube /etc/erp-h/nube`, y `erph-nube` en
-   lugar de `hermesfar-nube` en `CacheDirectory` y en las rutas de `Environment`. También una copia del timer,
+   lugar de `hermesfar-nube` en `CacheDirectory`, `StateDirectory` y las rutas de `Environment`. El estado propio
+   (`HERMESFAR_NUBE_ESTADO`) importa: si no, pisaría el de hermesf.ar. También una copia del timer,
    `erph-nube.timer`, a otra hora (por ejemplo, 6:00).
 3. `--iniciar` con ese entorno, `sudo systemctl enable --now erph-nube.timer` y la primera subida, como arriba.
 

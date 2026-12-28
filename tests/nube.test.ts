@@ -29,7 +29,9 @@ const entorno = {
 	RESTIC_PASSWORD_FILE: join(raiz, 'clave'),
 	HERMESFAR_NUBE_REPO: `rclone:falso:${drive}/respaldos/hermesf.ar`,
 	HERMESFAR_NUBE_ORIGEN: origen,
+	HERMESFAR_NUBE_ESTADO: join(raiz, 'estado/estado'),
 };
+const estado = (): { estado: string; cuando: string } => JSON.parse(readFileSync(entorno.HERMESFAR_NUBE_ESTADO, 'utf8'));
 
 const correr = (args: string[], extra: Record<string, string> = {}) =>
 	spawnSync('bash', [SCRIPT, ...args], { env: { ...entorno, ...extra }, encoding: 'utf8' });
@@ -59,6 +61,9 @@ describe('deploy/nube.sh', () => {
 		const r = correr([], { HERMESFAR_NUBE_REPO: '' });
 		expect(r.status).toBe(0);
 		expect(r.stdout).toContain('no está configurada');
+		// Deja el estado para la vigilancia, legible por todos.
+		expect(estado().estado).toBe('sin-configurar');
+		expect(statSync(entorno.HERMESFAR_NUBE_ESTADO).mode & 0o777).toBe(0o644);
 	});
 
 	it.skipIf(!disponible)('sin el repositorio creado, falla y dice qué falta', () => {
@@ -74,6 +79,8 @@ describe('deploy/nube.sh', () => {
 		expect(r.stderr).toBe('');
 		expect(r.status).toBe(0);
 		expect(r.stdout).toContain('1 instantáneas');
+		expect(estado().estado).toBe('ok');
+		expect(Date.now() - new Date(estado().cuando).getTime()).toBeLessThan(60_000);
 		const archivos = todosLosArchivos(drive);
 		expect(archivos.length).toBeGreaterThan(3);
 		for (const a of archivos) {
@@ -108,8 +115,12 @@ describe('deploy/nube.sh', () => {
 	it.skipIf(!disponible)('con otra contraseña no se puede leer nada', () => {
 		const otra = join(raiz, 'otra-clave');
 		writeFileSync(otra, 'no-es-la-contraseña\n');
-		const r = correr(['--ver'], { RESTIC_PASSWORD_FILE: otra });
+		const antes = readFileSync(entorno.HERMESFAR_NUBE_ESTADO, 'utf8');
+		const r = correr([], { RESTIC_PASSWORD_FILE: otra });
 		expect(r.status).not.toBe(0);
+		// Una subida que falla no toca el estado: la vigilancia ve la última buena.
+		expect(readFileSync(entorno.HERMESFAR_NUBE_ESTADO, 'utf8')).toBe(antes);
+		expect(correr(['--ver'], { RESTIC_PASSWORD_FILE: otra }).status).not.toBe(0);
 	});
 
 	it.skipIf(!disponible)('aplica la retención', () => {
