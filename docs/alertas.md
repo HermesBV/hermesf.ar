@@ -31,7 +31,7 @@ dice desde qué nivel se avisa: `info` (todo, lo de fábrica), `aviso` o `error`
 Después de cambiar `/etc/hermesfar/env`, probar:
 
 ```
-ssh vps
+ssh h-vps
 cd /opt/hermesfar/actual
 sudo -u hermesfar bash -c 'set -a; . /etc/hermesfar/env; HERMESFAR_DATOS=/var/lib/hermesfar node scripts/alertar.ts --probar'
 ```

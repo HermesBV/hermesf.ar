@@ -3,20 +3,20 @@
 **Última actualización:** 28/12/2026 · **Quién despliega:** Hermes, desde su PC Linux · **Tiempo estimado:** preparar
 el VPS, unos 45 minutos la primera vez; publicar una versión, 3 a 5 minutos.
 
-**Dónde:** un VPS de Vultr en Santiago (plan `vc2-1c-1gb`: Debian 13, 1 vCPU, 1 GB de memoria y 25 GB de disco, con
-2 GB de swap, §4.0), el mismo que va a tener ERP-H. **Un solo Caddy,
-instalado en el sistema, atiende los dos sitios.** hermesf.ar corre con systemd en `127.0.0.1:4321`, y ERP-H en su
+**Dónde:** el VPS **h-vps**, de Vultr en Santiago, creado el 28/12/2026 (plan `vc2-1c-1gb`: Debian 13, 1 vCPU, 1 GB de
+memoria y 25 GB de disco, con 2 GB de swap, §4.0), el mismo que va a tener ERP-H. Su IP no va en el repo. **Un solo
+Caddy, instalado en el sistema, atiende los dos sitios.** hermesf.ar corre con systemd en `127.0.0.1:4321`, y ERP-H en su
 contenedor en `127.0.0.1:8765`, sin el Caddy propio de su `compose`.
 
 **Cómo se entra:** Hermes entra por ssh con su usuario `hermes`, que tiene `sudo` con contraseña. Root no entra por
-ssh. **Todos los comandos de esta receta van con `sudo`**; ninguno supone ser root. En la PC de Hermes, el VPS es el
-alias de ssh `vps` (en `~/.ssh/config`).
+ssh. **Todos los comandos de esta receta van con `sudo`**; ninguno supone ser root. En la PC de Hermes, el atajo de ssh
+es `h-vps`, el nombre del servidor en Vultr, y es el único (en `~/.ssh/config`).
 
 Lo que hay en el repo para esto:
 
 | Archivo | Qué es | Dónde va |
 | --- | --- | --- |
-| `deploy/publicar.sh` | Publica una versión desde la PC: `ssh -t vps sudo …instalar-version.sh` | se corre en la PC |
+| `deploy/publicar.sh` | Publica una versión desde la PC: `ssh -t h-vps sudo …instalar-version.sh` | se corre en la PC |
 | `deploy/volver.sh` | Vuelve a la versión anterior desde la PC | se corre en la PC |
 | `deploy/bajar-respaldos.sh` | Baja los respaldos a la PC (la copia fuera del VPS) | se corre en la PC |
 | `deploy/instalar-version.sh` | Respalda, arma la versión aparte, la cambia de forma atómica, la prueba y, si falla, vuelve sola a la anterior | en el VPS, `/opt/hermesfar/actual/deploy/` |
@@ -47,7 +47,7 @@ está registrado** (al 28/12/2026, NIC Argentina no lo tiene): no hay un sitio a
   del VPS para `hermesf.ar`, `www` y, si se quiere probar antes, `nuevo`.
 - **El acceso:** la PC Linux de Hermes con su llave ssh cargada en el usuario `hermes` del VPS, y en `~/.ssh/config`:
   ```
-  Host vps
+  Host h-vps
       HostName <IP del VPS>
       User hermes
   ```
@@ -69,7 +69,7 @@ tampoco.
 
 ## 4. Preparar el VPS (una vez)
 
-En el VPS (`ssh vps`). Si ERP-H ya está andando con su propio Caddy, primero ver §8.5.
+En el VPS (`ssh h-vps`). Si ERP-H ya está andando con su propio Caddy, primero ver §8.5.
 
 ```
 # 4.0 Swap de 2 GB: con 1 GB de memoria, armar una versión (npm ci y el build) puede quedarse corto.
@@ -141,7 +141,7 @@ de ERP-H, que pelearía por los puertos 80 y 443). ERP-H se levanta con `docker 
    nace vacía.
 3. **Importar el contenido del sitio viejo y traer los informes nuevos**, en el VPS:
    ```
-   ssh vps
+   ssh h-vps
    cd /opt/hermesfar/actual
    sudo -u hermesfar HERMESFAR_DATOS=/var/lib/hermesfar node scripts/importar-legado.ts
    sudo -u hermesfar bash -c 'set -a; . /etc/hermesfar/env; HERMESFAR_DATOS=/var/lib/hermesfar node scripts/informes.ts'
@@ -200,17 +200,17 @@ Se decide antes de empezar: **si la verificación de §7 falla y no se arregla e
 Hermes.
 
 1. **Una versión nueva que no pasa la prueba de humo:** `instalar-version.sh` vuelve sola a la anterior. Para saber por
-   qué: `ssh vps journalctl -u hermesfar -n 100`.
+   qué: `ssh h-vps journalctl -u hermesfar -n 100`.
 2. **Una versión que pasó la prueba pero anda mal**, desde la PC:
    ```
    deploy/volver.sh
    ```
    Vuelve a la versión previa en segundos (las últimas 5 quedan en `/opt/hermesfar/versiones/`).
 3. **Si además hay que volver la base** (una migración que rompió algo, o una importación equivocada): elegir el
-   respaldo (`ssh vps sudo ls /var/backups/hermesfar`; `instalar-version.sh` hace uno justo antes de cada instalación)
+   respaldo (`ssh h-vps sudo ls /var/backups/hermesfar`; `instalar-version.sh` hace uno justo antes de cada instalación)
    y:
    ```
-   deploy/volver.sh vps --con-base hermesfar-AAAAMMDDTHHMMSSZ
+   deploy/volver.sh h-vps --con-base hermesfar-AAAAMMDDTHHMMSSZ
    ```
    La base de ese momento queda aparte (`/var/lib/hermesfar/antes-de-volver-…`), por si hay que recuperar algo. Lo
    cargado después del respaldo se pierde: anotarlo en el registro.
@@ -292,7 +292,7 @@ La primera vez en el VPS, anotar en el registro todo lo que difiera de esta rece
 | Síntoma | Causa | Solución |
 | --- | --- | --- |
 | El servicio no arranca y el log dice «Falta HERMESFAR_ORIGEN» o «Falta HERMESFAR_CLAVE» | `/etc/hermesfar/env` incompleto o sin permiso de lectura para `hermesfar` | Completarlo; `sudo chown root:hermesfar` y `sudo chmod 640` |
-| `deploy/publicar.sh` dice «Permission denied (publickey)» | La llave ssh de la PC no está en el usuario `hermes` del VPS | `ssh-copy-id vps` (con la contraseña, si el VPS la acepta todavía) o cargarla desde la consola de Vultr |
+| `deploy/publicar.sh` dice «Permission denied (publickey)» | La llave ssh de la PC no está en el usuario `hermes` del VPS | `ssh-copy-id h-vps` (con la contraseña, si el VPS la acepta todavía) o cargarla desde la consola de Vultr |
 | El teléfono no ofrece la llave en `hermesf.ar` | La llave se creó con otro `HERMESFAR_RP_ID` | Tiene que ser `hermesf.ar` desde el primer día; si no, crear una llave nueva |
 | No llegan las alertas | Un canal mal configurado | `node scripts/alertar.ts --probar` (§5.5) dice qué canal falló; `docs/alertas.md` |
 | El scraper avisa «no entiende la página del IIEP» | El IIEP cambió su página | Cargar el informe a mano desde Escritos y avisar para adaptar `src/lib/informes.ts` (con una página guardada nueva en `tests/fixtures/iiep/`) |

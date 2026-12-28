@@ -7,10 +7,10 @@
 # Corre deploy/volver-atras.sh con sudo en el VPS: sudo le pide la contraseña a Hermes.
 set -euo pipefail
 
-HOST="${1:-${HERMESFAR_HOST:-vps}}"
+HOST="${1:-${HERMESFAR_HOST:-h-vps}}"
 EXTRA=""
 if [ "${2:-}" = "--con-base" ]; then
-	RESPALDO="${3:?Falta el nombre del respaldo (ver: ssh vps sudo ls /var/backups/hermesfar)}"
+	RESPALDO="${3:?Falta el nombre del respaldo (ver: ssh h-vps sudo ls /var/backups/hermesfar)}"
 	if ! [[ "$RESPALDO" =~ ^hermesfar-[0-9]{8}T[0-9]{6}Z$ ]]; then echo "«$RESPALDO» no es el nombre de un respaldo." >&2; exit 2; fi
 	EXTRA="--con-base /var/backups/hermesfar/$RESPALDO"
 fi
