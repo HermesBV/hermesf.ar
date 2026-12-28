@@ -3,9 +3,9 @@
 #
 #   deploy/bajar-respaldos.sh [carpeta destino] [host de ssh]   por omisión: ~/Respaldos/hermesfar desde «h-vps»
 #
-# Los respaldos son del usuario del servicio (no los puede leer el usuario de Hermes). En el VPS hay una sola regla de
+# Los respaldos son del usuario del servicio (no los puede leer `fisterra`, el usuario de Hermes). En el VPS hay una sola regla de
 # sudo sin contraseña, que permite exactamente este tar de solo lectura (receta §9):
-#   hermes ALL=(root) NOPASSWD: /usr/bin/tar -C /var/backups -cf - hermesfar
+#   fisterra ALL=(root) NOPASSWD: /usr/bin/tar -C /var/backups -cf - hermesfar
 set -euo pipefail
 
 DESTINO="${1:-$HOME/Respaldos/hermesfar}"

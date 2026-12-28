@@ -4,13 +4,15 @@
 el VPS, unos 45 minutos la primera vez; publicar una versión, 3 a 5 minutos.
 
 **Dónde:** el VPS **h-vps**, de Vultr en Santiago, creado el 28/12/2026 (plan `vc2-1c-1gb`: Debian 13, 1 vCPU, 1 GB de
-memoria y 25 GB de disco, con 2 GB de swap, §4.0), el mismo que va a tener ERP-H. Su IP no va en el repo. **Un solo
-Caddy, instalado en el sistema, atiende los dos sitios.** hermesf.ar corre con systemd en `127.0.0.1:4321`, y ERP-H en su
-contenedor en `127.0.0.1:8765`, sin el Caddy propio de su `compose`.
+memoria y 25 GB de disco, con el swap de 2,3 GB que trae Vultr, §4.0), el mismo que va a tener ERP-H. Su IP no va en el
+repo. **Un solo Caddy, instalado en el sistema, atiende los dos sitios.** hermesf.ar corre con systemd en
+`127.0.0.1:4321`, y ERP-H en su contenedor en `127.0.0.1:8765`, sin el Caddy propio de su `compose`.
 
-**Cómo se entra:** Hermes entra por ssh con su usuario `hermes`, que tiene `sudo` con contraseña. Root no entra por
-ssh. **Todos los comandos de esta receta van con `sudo`**; ninguno supone ser root. En la PC de Hermes, el atajo de ssh
-es `h-vps`, el nombre del servidor en Vultr, y es el único (en `~/.ssh/config`).
+**Cómo se entra:** Hermes entra por ssh con su usuario `fisterra` (lo eligió él al crear el VPS), que tiene `sudo` con
+contraseña. El usuario del servicio es otro, `hermesfar`. Root no entra por ssh. **Todos los comandos de esta receta van
+con `sudo`**; ninguno supone ser root. En la PC de Hermes, el atajo de ssh es `h-vps`, el nombre del servidor en Vultr, y
+es el único (en `~/.ssh/config`, §2). El atajo no usa el agente de llaves de GNOME (`IdentityAgent none`): la frase de la
+llave se pide en la terminal.
 
 Lo que hay en el repo para esto:
 
@@ -45,12 +47,15 @@ está registrado** (al 28/12/2026, NIC Argentina no lo tiene): no hay un sitio a
   `ns1.vultr.com` y `ns2.vultr.com`. La delegación puede tardar unas horas.
 - **El DNS en Vultr** (panel de Vultr → Network → DNS → agregar el dominio `hermesf.ar`), con registros `A` a la IP
   del VPS para `hermesf.ar`, `www` y, si se quiere probar antes, `nuevo`.
-- **El acceso:** la PC Linux de Hermes con su llave ssh cargada en el usuario `hermes` del VPS, y en `~/.ssh/config`:
+- **El acceso:** la PC Linux de Hermes con su llave ssh cargada en el usuario `fisterra` del VPS, y en `~/.ssh/config`:
   ```
   Host h-vps
       HostName <IP del VPS>
-      User hermes
+      User fisterra
+      IdentityAgent none
   ```
+  `IdentityAgent none` deja de lado el agente de llaves de GNOME, que se colgaba esperando su ventana: la frase de la
+  llave se pide en la terminal, en cada conexión.
 - **Para ERP-H:** su dominio y su carpeta `/opt/erp-h`.
 
 ## 3. Secretos y configuración
@@ -72,13 +77,16 @@ tampoco.
 En el VPS (`ssh h-vps`). Si ERP-H ya está andando con su propio Caddy, primero ver §8.5.
 
 ```
-# 4.0 Swap de 2 GB: con 1 GB de memoria, armar una versión (npm ci y el build) puede quedarse corto.
+# 4.0 Swap: con 1 GB de memoria, armar una versión (npm ci y el build) puede quedarse corto.
+# Vultr ya trae un /swapfile de 2,3 GB activo, con su línea en /etc/fstab: primero mirar.
+swapon --show             # si muestra /swapfile (o cualquier swap), no hay nada que hacer: seguir con 4.1
+# Solo si no mostró nada:
 sudo fallocate -l 2G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
 sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-free -h                   # tiene que mostrar «Swap: 2,0Gi»
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h                   # tiene que mostrar el swap (2,0 o 2,3 Gi)
 
 # 4.1 Paquetes: Node 24 LTS (Astro 7 pide 22.23 o más; Debian 13 trae uno más viejo), git, curl y pdftotext.
 sudo apt update && sudo apt install -y git curl ca-certificates gnupg poppler-utils
@@ -117,7 +125,7 @@ sudo systemctl reload caddy
 sudo apt install -y ufw && sudo ufw allow 22 && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw --force enable
 
 # 4.7 Que Hermes pueda bajar los respaldos a su PC (§9): una sola regla de sudo, de solo lectura.
-echo 'hermes ALL=(root) NOPASSWD: /usr/bin/tar -C /var/backups -cf - hermesfar' | sudo tee /etc/sudoers.d/hermesfar-respaldos
+echo 'fisterra ALL=(root) NOPASSWD: /usr/bin/tar -C /var/backups -cf - hermesfar' | sudo tee /etc/sudoers.d/hermesfar-respaldos
 sudo chmod 440 /etc/sudoers.d/hermesfar-respaldos && sudo visudo -c
 ```
 
@@ -292,12 +300,14 @@ La primera vez en el VPS, anotar en el registro todo lo que difiera de esta rece
 | Síntoma | Causa | Solución |
 | --- | --- | --- |
 | El servicio no arranca y el log dice «Falta HERMESFAR_ORIGEN» o «Falta HERMESFAR_CLAVE» | `/etc/hermesfar/env` incompleto o sin permiso de lectura para `hermesfar` | Completarlo; `sudo chown root:hermesfar` y `sudo chmod 640` |
-| `deploy/publicar.sh` dice «Permission denied (publickey)» | La llave ssh de la PC no está en el usuario `hermes` del VPS | `ssh-copy-id h-vps` (con la contraseña, si el VPS la acepta todavía) o cargarla desde la consola de Vultr |
+| `deploy/publicar.sh` dice «Permission denied (publickey)» | La llave ssh de la PC no está en el usuario `fisterra` del VPS | `ssh-copy-id h-vps` (con la contraseña, si el VPS la acepta todavía) o cargarla desde la consola de Vultr |
 | El teléfono no ofrece la llave en `hermesf.ar` | La llave se creó con otro `HERMESFAR_RP_ID` | Tiene que ser `hermesf.ar` desde el primer día; si no, crear una llave nueva |
 | No llegan las alertas | Un canal mal configurado | `node scripts/alertar.ts --probar` (§5.5) dice qué canal falló; `docs/alertas.md` |
 | El scraper avisa «no entiende la página del IIEP» | El IIEP cambió su página | Cargar el informe a mano desde Escritos y avisar para adaptar `src/lib/informes.ts` (con una página guardada nueva en `tests/fixtures/iiep/`) |
 | `npm ci` se queja de scripts de instalación no aprobados | Un npm nuevo que pide aprobar `better-sqlite3` y `sharp` | En la carpeta de la versión, `sudo npm install-scripts approve better-sqlite3 sharp`, o usar el npm que trae Node 24 |
 | Subir un PDF da «El pedido es demasiado grande» | Pasa de 45 MB | Achicarlo (o subir el tope en el middleware y en el Caddyfile, los dos) |
 | Un escrito nuevo no muestra los minutos de lectura, o el scraper dice «¿falta pdftotext?» | Falta `pdftotext` | `sudo apt install poppler-utils` |
+| `ssh h-vps` (o `deploy/publicar.sh`) se queda colgado sin pedir nada | El agente de llaves de GNOME espera una ventana que no aparece | `IdentityAgent none` en el bloque `Host h-vps` de `~/.ssh/config` (§2): la frase se pide en la terminal |
+| `fallocate` dice «Text file busy», o `/etc/fstab` tiene dos líneas de `/swapfile` | Se corrió §4.0 con el swap de Vultr ya activo | No hace falta crear nada (`swapon --show`); borrar la línea repetida de `/etc/fstab` con `sudo nano /etc/fstab` |
 | Caddy no saca el certificado | El dominio no está delegado en Vultr todavía, o los puertos 80 y 443 están cerrados (en `ufw` o en el firewall de Vultr) | `dig +short hermesf.ar`, el panel de Vultr y `journalctl -u caddy -n 50` |
 | ERP-H no abre después de instalar este Caddy | Su contenedor no está corriendo o sigue con su Caddy propio | `sudo docker compose ps` en `/opt/erp-h`; §8.5 |

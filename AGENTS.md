@@ -26,7 +26,7 @@ half-done, the alerts). Update it first when Hermes asks for something new.
   pages in `tests/fixtures/iiep/`).
 - `src/lib/alertas.ts`, `scripts/alertar.ts`, `scripts/vigilar.ts`: alerts to Hermes (email, Telegram, Signal) and the
   5-minute watchdog; see `docs/alertas.md`.
-- `docs/despliegue/receta.md`: the deploy recipe (Vultr VPS `h-vps`, user `hermes` with sudo, `deploy/publicar.sh` from his PC).
+- `docs/despliegue/receta.md`: the deploy recipe (Vultr VPS `h-vps`, admin user `fisterra` with sudo, `deploy/publicar.sh` from his PC).
 
 ## Local Commands
 

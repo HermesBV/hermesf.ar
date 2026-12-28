@@ -3,8 +3,8 @@
 #
 #   deploy/publicar.sh [rama, tag o commit] [host de ssh]      por omisión: v2 en «h-vps»
 #
-# Entra por ssh con el usuario de Hermes y corre deploy/instalar-version.sh con sudo: sudo le pide la contraseña a
-# Hermes en su terminal, así que nadie publica sin él. La instalación respalda, arma la versión aparte, la prueba y, si
+# Entra por ssh con el usuario de Hermes (fisterra) y corre deploy/instalar-version.sh con sudo: sudo le pide la
+# contraseña a Hermes en su terminal, así que nadie publica sin él. La instalación respalda, arma la versión aparte, la prueba y, si
 # falla, vuelve sola a la anterior (docs/despliegue/receta.md).
 set -euo pipefail
 

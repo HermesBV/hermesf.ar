@@ -81,5 +81,7 @@ actualiza acá primero.
 - **El servidor se llama `h-vps`**, que es su nombre en Vultr, y ese es su único atajo de ssh. Nunca «vps» (28/12/2026;
   Hermes: «vps no debiera ser el atajo, tendría q ser solo h-vps q es su nombre»). Los scripts de `deploy/` lo usan por
   omisión. Su IP no va en el repo.
+- **El usuario de administración en `h-vps` es `fisterra`**, con `sudo` y contraseña; lo eligió Hermes al crearlo
+  (28/12/2026). El usuario del servicio sigue siendo `hermesfar`.
 - **Nadie publica sin Hermes:** el despliegue corre con `sudo` en el VPS, y sudo le pide su contraseña
   (`deploy/publicar.sh`, 28/12/2026). → `docs/despliegue/receta.md`.
