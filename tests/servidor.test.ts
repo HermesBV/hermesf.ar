@@ -274,6 +274,11 @@ describe('los cambios que pidió Hermes', () => {
 		expect(porDecada).not.toMatch(/title="Argentina/);
 	});
 
+	it('sin HERMESFAR_ERP_HOST, la puerta de ERP-H no existe y el panel no la nombra', async () => {
+		expect((await pedir('/acceso/erp', { como: admin })).status).toBe(404);
+		expect(await (await pedir('/panel', { como: admin })).text()).not.toContain('ERP-H');
+	});
+
 	it('los títulos de la tabla ordenan, y otro clic invierte', async () => {
 		const html = await (await pedir('/vbiblioteca?modo=lista&orden=anio')).text();
 		expect(html).toMatch(/<th aria-sort="ascending"><a class="orden" href="\/vbiblioteca\?modo=lista&amp;orden=anio&amp;dir=desc"/);

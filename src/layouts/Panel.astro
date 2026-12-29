@@ -3,8 +3,9 @@ import Base from './Base.astro';
 import Icono, { type NombreIcono } from '../components/Icono.astro';
 import { puede, tomarAviso, PERMISOS } from '../lib/acceso/web.ts';
 import { iniciales } from '../lib/texto.ts';
+import { erpOrigen } from '../lib/config.ts';
 
-export type SeccionPanel = 'resumen' | 'biblioteca' | 'prestamos' | 'contenido' | 'escritos' | 'personas' | 'seguridad' | '';
+export type SeccionPanel = 'resumen' | 'biblioteca' | 'prestamos' | 'contenido' | 'escritos' | 'personas' | 'seguridad' | 'erp' | '';
 interface Props { titulo: string; seccion: SeccionPanel }
 const { titulo, seccion } = Astro.props;
 const u = Astro.locals.usuario!;
@@ -22,6 +23,8 @@ const TODAS: Array<[SeccionPanel, string, string, NombreIcono, keyof typeof PERM
 	['seguridad', '/panel/seguridad', 'Seguridad', 'escudo', null],
 ];
 const SECCIONES = TODAS.filter(([, , , , permiso]) => !permiso || puede(u, permiso));
+// ERP-H (erp.hermesf.ar), solo para quien puede entrar y solo si la puerta está prendida. Nada en el sitio público.
+if (erpOrigen && puede(u, 'usarErp')) SECCIONES.push(['erp', `${erpOrigen}/`, 'ERP-H', 'externo', 'usarErp']);
 ---
 <Base titulo={`${titulo} · Panel`} privada>
 	<meta slot="cabeza" name="token-formularios" content={s.tokenFormularios}>

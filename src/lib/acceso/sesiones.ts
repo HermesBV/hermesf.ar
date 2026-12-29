@@ -40,7 +40,14 @@ type FilaSesion = {
 /** La sesión de una cookie, si sigue valiendo y la persona sigue activa. */
 export const leerSesion = (idCookie: string | undefined): { usuario: UsuarioActivo; sesion: SesionActiva } | null => {
 	if (!idCookie || idCookie.length > 100) return null;
-	const hash = sha256(idCookie);
+	return sesionPorHash(sha256(idCookie));
+};
+
+/**
+ * Una sesión por su hash (el de la base), con las mismas reglas que la cookie: vence a los 30 días, o a los 14 sin uso,
+ * y la persona tiene que seguir activa. La usa también la puerta de ERP-H, y usar ERP-H cuenta como uso.
+ */
+export const sesionPorHash = (hash: string): { usuario: UsuarioActivo; sesion: SesionActiva; venceEn: string } | null => {
 	const fila = db().prepare(`SELECT s.*, u.usuario, u.nombre, u.rol FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id
 		WHERE s.hash_id = ? AND u.activo = 1`).get(hash) as FilaSesion | undefined;
 	if (!fila) return null;
@@ -55,6 +62,7 @@ export const leerSesion = (idCookie: string | undefined): { usuario: UsuarioActi
 	return {
 		usuario: { id: fila.usuario_id, usuario: fila.usuario, nombre: fila.nombre, rol: fila.rol },
 		sesion: { hash, tokenFormularios: fila.token_formularios, creadaEn: fila.creada_en, reautenticadaEn: fila.reautenticada_en },
+		venceEn: fila.vence_en,
 	};
 };
 

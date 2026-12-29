@@ -31,6 +31,8 @@ ENTORNO="${HERMESFAR_ENTORNO:-/etc/hermesfar/env}"
 export HERMESFAR_DATOS="$DATOS"
 # Si la vBiblioteca está en su subdominio, la prueba de humo la pide con ese nombre (y /vbiblioteca tiene que redirigir).
 VBIBLIO="${HERMESFAR_VBIBLIO_HOST-$(sed -n 's/^HERMESFAR_VBIBLIO_HOST=//p' "$ENTORNO" 2>/dev/null | tail -n 1 | tr -d "\"' ")}"
+# Si la puerta de ERP-H está prendida, la prueba de humo mira que sin sesión mande a la llave.
+ERP="${HERMESFAR_ERP_HOST-$(sed -n 's/^HERMESFAR_ERP_HOST=//p' "$ENTORNO" 2>/dev/null | tail -n 1 | tr -d "\"' ")}"
 
 decir() { printf '\n== %s\n' "$*"; }
 
@@ -61,6 +63,11 @@ humo() {
 		codigo=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PUERTO}/vbiblioteca" || echo 000)
 		if [ "$codigo" != 301 ]; then echo "  ✗ /vbiblioteca respondió ${codigo} (se esperaba 301 a ${VBIBLIO})"; return 1; fi
 		echo "  ✓ /vbiblioteca redirige a ${VBIBLIO}"
+	fi
+	if [ -n "$ERP" ]; then
+		codigo=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: ${ERP}" -H 'X-Forwarded-Uri: /' "http://127.0.0.1:${PUERTO}/hf-acceso/verificar" || echo 000)
+		if [ "$codigo" != 302 ]; then echo "  ✗ la puerta de ${ERP} respondió ${codigo} sin sesión (se esperaba 302)"; return 1; fi
+		echo "  ✓ la puerta de ${ERP}: sin sesión, a la llave"
 	fi
 }
 

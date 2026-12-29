@@ -8,6 +8,8 @@
  *   llave sirve en hermesf.ar y en cualquiera de sus subdominios.
  * - HERMESFAR_VBIBLIO_HOST: el nombre de la vBiblioteca en su propio subdominio (en el VPS, «viblio.hermesf.ar»). Ahí
  *   se ve en la raíz, y hermesf.ar/vbiblioteca redirige. Sin la variable, la vBiblioteca vive en /vbiblioteca.
+ * - HERMESFAR_ERP_HOST: el nombre de ERP-H (en el VPS, «erp.hermesf.ar»). hermesf.ar atiende ahí solo la puerta
+ *   (/hf-acceso/…); el resto lo atiende ERP-H detrás de Caddy. Sin la variable, la puerta está apagada.
  * - HERMESFAR_CLAVE: 32 bytes en base64 que cifran los secretos TOTP. En local, si falta, se genera una y se guarda en
  *   la carpeta de datos.
  */
@@ -37,6 +39,10 @@ export const rpNombre = 'hermesf.ar';
 export const vbiblioHost = (process.env.HERMESFAR_VBIBLIO_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
 /** El origen de la vBiblioteca en su subdominio, con el mismo protocolo que el sitio. */
 export const vbiblioOrigen = vbiblioHost ? `${new URL(origenCanonico).protocol}//${vbiblioHost}` : '';
+
+/** El nombre de ERP-H (con el puerto, si lo tiene), en minúsculas; vacío si la puerta está apagada. */
+export const erpHost = (process.env.HERMESFAR_ERP_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+export const erpOrigen = erpHost ? `${new URL(origenCanonico).protocol}//${erpHost}` : '';
 
 /** Prepara las carpetas de datos (la base, media/ y sus variantes). */
 export const prepararCarpetas = (): void => {

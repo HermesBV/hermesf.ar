@@ -16,7 +16,8 @@
 
 import { defineMiddleware } from 'astro:middleware';
 import { claveDeCache, guardarCache, leerCache } from './lib/cache.ts';
-import { enProduccion, origenCanonico, origenes, vbiblioHost } from './lib/config.ts';
+import { enProduccion, erpHost, origenCanonico, origenes, vbiblioHost } from './lib/config.ts';
+import { atenderPuertaErp } from './lib/acceso/erp.ts';
 import { enlaceVbiblio } from './lib/enlaces.ts';
 import { db } from './lib/db.ts';
 import { podarRegistroSiToca } from './lib/acceso/registro.ts';
@@ -95,12 +96,21 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 		if (Number(largo) > (SUBIDAS.test(url.pathname) ? TOPE_SUBIDAS : TOPE_COMUN)) return texto(413, 'El pedido es demasiado grande.');
 	}
 
-	// La vBiblioteca en su subdominio (ver arriba). `ruta` es la ruta interna de la página que se va a armar.
-	let ruta = url.pathname;
-	let reescribir: string | undefined;
 	// Se mira la cabecera Host (la que pasa Caddy) porque Astro, sin allowedDomains, arma url con localhost. Confiar en
 	// ella acá no abre nada: solo elige qué vista se arma, y la caché guarda las del subdominio aparte.
 	const host = (request.headers.get('host') || '').toLowerCase();
+
+	// La puerta de ERP-H (src/lib/acceso/erp.ts): en erp.hermesf.ar, hermesf.ar atiende solo /hf-acceso/…, con sus
+	// propias cabeceras de seguridad, sin la sesión de la web (su cookie no viaja a ese subdominio) y sin caché.
+	if (erpHost && host === erpHost) {
+		const r = atenderPuertaErp(request, url);
+		cabecerasSeguridad(r.headers);
+		return r;
+	}
+
+	// La vBiblioteca en su subdominio (ver arriba). `ruta` es la ruta interna de la página que se va a armar.
+	let ruta = url.pathname;
+	let reescribir: string | undefined;
 	const enVbiblio = !!vbiblioHost && host === vbiblioHost;
 	locals.enVbiblio = enVbiblio;
 	if (enVbiblio) {

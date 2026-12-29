@@ -33,9 +33,9 @@ const escenario = (nombre: string) => {
 	};
 	return {
 		nube: (e: string, haceDias: number) => writeFileSync(estado, JSON.stringify({ estado: e, cuando: new Date(Date.now() - haceDias * 86_400_000).toISOString() })),
-		vigilar: (): Alerta[] => {
+		vigilar: (extra: Record<string, string> = {}): Alerta[] => {
 			if (existsSync(alertas)) rmSync(alertas);
-			const r = spawnSync(process.execPath, ['scripts/vigilar.ts'], { env, encoding: 'utf8' });
+			const r = spawnSync(process.execPath, ['scripts/vigilar.ts'], { env: { ...env, ...extra }, encoding: 'utf8' });
 			expect(r.status, r.stderr).toBe(0);
 			return existsSync(alertas) ? readFileSync(alertas, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Alerta).filter((a) => a.clave.startsWith('nube')) : [];
 		},
@@ -49,6 +49,17 @@ const escenario = (nombre: string) => {
 };
 
 describe('la vigilancia del respaldo en la nube', () => {
+	it('también mira las nubes de HERMESFAR_NUBE_OTROS (ERP-H), con sus propias claves', () => {
+		const e = escenario('otros');
+		e.nube('ok', 0);
+		const estadoErp = join(raiz, 'otros', 'estado-erph');
+		writeFileSync(estadoErp, JSON.stringify({ estado: 'ok', cuando: new Date(Date.now() - 5 * 86_400_000).toISOString() }));
+		const alertas = e.vigilar({ HERMESFAR_NUBE_OTROS: `ERP-H=${estadoErp}` });
+		expect(alertas).toHaveLength(1);
+		expect(alertas[0]).toMatchObject({ nivel: 'error', clave: 'nube-erph-vieja' });
+		expect(alertas[0].asunto).toBe('El respaldo en la nube de ERP-H no sube hace más de 3 días');
+	});
+
 	it('sin configurar: un aviso (no un error), y no se repite hasta la semana siguiente', () => {
 		const e = escenario('sin-configurar');
 		e.nube('sin-configurar', 0);

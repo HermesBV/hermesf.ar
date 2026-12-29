@@ -42,10 +42,36 @@ www.hermesf.ar {
 # 	import hermesfar
 # }
 
-# ERP-H, cuando esté en este VPS: su contenedor sin el Caddy propio (sin COMPOSE_PROFILES=web), en 127.0.0.1:8765.
-# Cambiar erph.ejemplo.duckdns.org por su dominio real y sacar los # (receta §4.5).
-# erph.ejemplo.duckdns.org {
+# ERP-H en erp.hermesf.ar, solo para Hermes con su sesión de la web (receta §4.10 y DESPLIEGUE.md de ERP-H). Antes:
+# el registro A erp en Vultr, HERMESFAR_ERP_HOST en /etc/hermesfar/env y el secreto en /etc/caddy/erph.env.
+# - Todo va en route, para que el orden sea el escrito: primero se borran los encabezados de identidad que traiga el
+#   visitante; después, forward_auth le pregunta a hermesf.ar si hay sesión (si no, hermesf.ar responde la redirección
+#   a la llave); recién ahí se agrega la identidad que dio hermesf.ar y el secreto que ERP-H exige con ella.
+# - /hf-acceso/* (la verificación y la entrada con el pase) lo atiende hermesf.ar, no ERP-H.
+# erp.hermesf.ar {
 # 	encode zstd gzip
-# 	request_header -Tailscale-User-Login
-# 	reverse_proxy 127.0.0.1:8765
+# 	route {
+# 		request_header -X-HermesFar-Usuario
+# 		request_header -X-ERPH-Proxy
+# 		handle /hf-acceso/* {
+# 			reverse_proxy 127.0.0.1:4321
+# 		}
+# 		forward_auth 127.0.0.1:4321 {
+# 			uri /hf-acceso/verificar
+# 			copy_headers X-HermesFar-Usuario
+# 		}
+# 		request_header X-ERPH-Proxy {env.ERPH_PROXY_SECRETO}
+# 		reverse_proxy 127.0.0.1:8765
+# 	}
+# 	header {
+# 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+# 		X-Robots-Tag "noindex, nofollow"
+# 		-Server
+# 	}
+# 	log {
+# 		output file /var/log/caddy/erph.log {
+# 			roll_size 10MiB
+# 			roll_keep 5
+# 		}
+# 	}
 # }

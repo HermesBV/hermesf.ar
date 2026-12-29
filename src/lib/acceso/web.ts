@@ -40,6 +40,8 @@ export const PERMISOS = {
 	editarContenido: ['admin'],
 	gestionarPersonas: ['admin'],
 	verRegistro: ['admin'],
+	/** Entrar a ERP-H (erp.hermesf.ar). Hermes: «solo para mí si inicié sesión en la web». */
+	usarErp: ['admin'],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export const puede = (u: UsuarioActivo | null, accion: keyof typeof PERMISOS): boolean =>

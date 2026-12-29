@@ -239,4 +239,24 @@ export const migraciones: string[] = [
 		cuando TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 	) STRICT;
 	`,
+
+	// 3. La puerta de ERP-H (src/lib/acceso/erp.ts): los pases de un solo uso y las sesiones de erp.hermesf.ar, atadas
+	//    a una sesión de la web (si esa se cierra o vence, se borran con ella).
+	`
+	CREATE TABLE pases_erp (
+		hash TEXT PRIMARY KEY,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		sesion_hash TEXT NOT NULL REFERENCES sesiones(hash_id) ON DELETE CASCADE,
+		vence TEXT NOT NULL
+	) STRICT;
+	CREATE TABLE sesiones_erp (
+		hash TEXT PRIMARY KEY,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		sesion_hash TEXT NOT NULL REFERENCES sesiones(hash_id) ON DELETE CASCADE,
+		creada TEXT NOT NULL,
+		vence TEXT NOT NULL
+	) STRICT;
+	CREATE INDEX sesiones_erp_sesion ON sesiones_erp(sesion_hash);
+	CREATE INDEX pases_erp_sesion ON pases_erp(sesion_hash);
+	`,
 ];

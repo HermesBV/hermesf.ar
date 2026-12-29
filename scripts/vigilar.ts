@@ -109,20 +109,32 @@ if (!verificada || Date.now() - new Date(verificada.cuando).getTime() > 24 * HOR
 }
 
 // 7. El respaldo en la nube. deploy/nube.sh deja su estado en un archivo; sin el archivo, nunca corrió configurado.
-let nube: { estado?: string; cuando?: string } = {};
-try { nube = JSON.parse(readFileSync(NUBE, 'utf8')); } catch { /* sin archivo: como sin configurar */ }
-if (nube.estado === 'ok') {
-	const ultima = new Date(nube.cuando || 0);
-	if (!(Date.now() - ultima.getTime() <= 3 * DIA) && pasoDesde('nube-vieja-avisado', DIA)) {
-		anotar('nube-vieja-avisado', 'si');
-		const cuando = Number.isNaN(ultima.getTime()) ? 'no se sabe cuándo' : ultima.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
-		await avisar({ nivel: 'error', asunto: 'El respaldo en la nube no sube hace más de 3 días', detalle: `La última subida: ${cuando}. Mirá: journalctl -u hermesfar-nube -n 30 (docs/respaldo-nube.md).`, clave: 'nube-vieja' });
-		avisos.push('nube sin subir');
+//    Además de hermesf.ar, los de HERMESFAR_NUBE_OTROS («ERP-H=/var/lib/erph-nube/estado», separados por coma).
+const nubes: Array<{ nombre: string; ruta: string; unidad: string; clave: string }> = [
+	{ nombre: '', ruta: NUBE, unidad: 'hermesfar-nube', clave: 'nube' },
+	...(process.env.HERMESFAR_NUBE_OTROS || '').split(',').map((x) => x.trim()).filter((x) => x.includes('=')).map((x) => {
+		const [nombre, ruta] = x.split('=').map((y) => y.trim());
+		const slug = nombre.toLowerCase().replace(/[^a-z0-9]+/g, '');
+		return { nombre, ruta, unidad: `${slug}-nube`, clave: `nube-${slug}` };
+	}),
+];
+for (const n of nubes) {
+	const de = n.nombre ? ` de ${n.nombre}` : '';
+	let nube: { estado?: string; cuando?: string } = {};
+	try { nube = JSON.parse(readFileSync(n.ruta, 'utf8')); } catch { /* sin archivo: como sin configurar */ }
+	if (nube.estado === 'ok') {
+		const ultima = new Date(nube.cuando || 0);
+		if (!(Date.now() - ultima.getTime() <= 3 * DIA) && pasoDesde(`${n.clave}-vieja-avisado`, DIA)) {
+			anotar(`${n.clave}-vieja-avisado`, 'si');
+			const cuando = Number.isNaN(ultima.getTime()) ? 'no se sabe cuándo' : ultima.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+			await avisar({ nivel: 'error', asunto: `El respaldo en la nube${de} no sube hace más de 3 días`, detalle: `La última subida: ${cuando}. Mirá: journalctl -u ${n.unidad} -n 30 (docs/respaldo-nube.md).`, clave: `${n.clave}-vieja` });
+			avisos.push(`nube${de} sin subir`);
+		}
+	} else if (pasoDesde(`${n.clave}-sin-configurar-avisado`, 7 * DIA)) {
+		anotar(`${n.clave}-sin-configurar-avisado`, 'si');
+		await avisar({ nivel: 'aviso', asunto: `El respaldo en la nube${de} no está configurado`, detalle: 'Los respaldos quedan solo en el VPS (y en tu PC, si los bajás). Para configurarlo: docs/respaldo-nube.md. Este aviso se repite una vez por semana.', clave: `${n.clave}-sin-configurar` });
+		avisos.push(`nube${de} sin configurar`);
 	}
-} else if (pasoDesde('nube-sin-configurar-avisado', 7 * DIA)) {
-	anotar('nube-sin-configurar-avisado', 'si');
-	await avisar({ nivel: 'aviso', asunto: 'El respaldo en la nube no está configurado', detalle: 'Los respaldos quedan solo en el VPS (y en tu PC, si los bajás). Para configurarlo: docs/respaldo-nube.md. Este aviso se repite una vez por semana.', clave: 'nube-sin-configurar' });
-	avisos.push('nube sin configurar');
 }
 
 console.log(`Vigilancia: el sitio ${responde ? 'responde' : 'NO responde'}${avisos.length ? ` · avisos: ${avisos.join(', ')}` : ' · todo en orden'}.`);
