@@ -13,18 +13,21 @@ let usuarioEscrito = '';
 // Hermes (29/12/2026): primero la contraseña y el código de 6 números de su app; la llave de acceso, como segunda
 // opción. Son dos factores (lo que sabés y lo que tenés); el código solo no alcanza.
 if (Astro.request.method === 'POST') {
-	const f = await Astro.request.formData();
+	const f = await Astro.request.formData().catch(() => null);
+	if (!f) return new Response('El formulario llegó incompleto. Probá de nuevo.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 	const origen = origenDe(Astro.locals);
 	usuarioEscrito = typeof f.get('usuario') === 'string' ? String(f.get('usuario')).slice(0, 60) : '';
+	// El mismo mensaje si falla el usuario, la contraseña o el código: no dice cuál de los tres estaba bien.
+	const NO_COINCIDE = 'El usuario, la contraseña o el código no coinciden.';
 	const primero = await ingresarConClave(f.get('usuario'), f.get('clave'), origen);
-	if (!primero.ok) error = primero.error;
+	if (!primero.ok) error = /no coinciden/.test(primero.error) ? NO_COINCIDE : primero.error;
 	else {
 		const r = terminarIngresoConClave(primero.valor.segundoPaso, f.get('codigo'), origen);
 		if (r.ok) {
 			abrirSesion(Astro, r.valor);
 			return Astro.redirect(volverSeguro(f.get('volver')), 303);
 		}
-		error = r.error.replace(' Empezá de nuevo.', '.');
+		error = /no coincide|no sirve/.test(r.error) ? NO_COINCIDE : r.error.replace(' Empezá de nuevo.', '.');
 	}
 }
 ---

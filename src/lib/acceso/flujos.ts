@@ -24,7 +24,8 @@ const frenado = (origen: Origen, nombre?: string | null): Resultado<never> | nul
 
 // --- Entrar -----------------------------------------------------------------------------------------------------
 
-export const empezarIngresoConLlave = () => opcionesIngreso('ingreso');
+/** Las opciones de la llave para entrar. `ip` (agrupada por claveIp) cuenta para el cupo por IP. */
+export const empezarIngresoConLlave = (ip: string) => opcionesIngreso('ingreso', null, ip);
 
 export const ingresarConLlave = async (respuesta: AuthenticationResponseJSON, desafio: unknown, origen: Origen): Promise<Resultado<UsuarioActivo>> => {
 	const f = frenado(origen);

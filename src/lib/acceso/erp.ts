@@ -15,10 +15,11 @@
  */
 
 import { randomInt } from 'node:crypto';
-import { enProduccion, erpInterno, erpOrigen, erpSecreto, origenCanonico } from '../config.ts';
+import { enProduccion, erpBotSecreto, erpGruposSecreto, erpInterno, erpOrigen, origenCanonico } from '../config.ts';
 import { ahora, db } from '../db.ts';
 import { igualesSeguro, sha256, tokenAleatorio } from './cripto.ts';
 import { encabezadoPermisos, permisosErp, type PermisosErp } from './permisos.ts';
+import { claveIp, dentroDelRitmo } from '../ritmo.ts';
 import { sesionPorHash } from './sesiones.ts';
 import type { UsuarioActivo } from './tipos.ts';
 import { puede } from './web.ts';
@@ -31,11 +32,11 @@ export const ENCABEZADO_USUARIO = 'X-HermesFar-Usuario';
 export const ENCABEZADO_PERMISOS = 'X-HermesFar-Permisos';
 
 /** Crea un pase de un solo uso para la sesión de la web. Devuelve el pase en claro (la base guarda su hash). */
-export const crearPase = (sesionHash: string, usuarioId: number): string => {
+export const crearPase = (sesionHash: string, usuarioId: number, ip: string): string => {
 	const pase = tokenAleatorio(32);
 	db().prepare('DELETE FROM pases_erp WHERE vence < ?').run(ahora());
-	db().prepare('INSERT INTO pases_erp (hash, usuario_id, sesion_hash, vence) VALUES (?, ?, ?, ?)')
-		.run(sha256(pase), usuarioId, sesionHash, new Date(Date.now() + PASE_VALE * 1000).toISOString());
+	db().prepare('INSERT INTO pases_erp (hash, usuario_id, sesion_hash, vence, ip) VALUES (?, ?, ?, ?, ?)')
+		.run(sha256(pase), usuarioId, sesionHash, new Date(Date.now() + PASE_VALE * 1000).toISOString(), claveIp(ip));
 	return pase;
 };
 
@@ -43,11 +44,13 @@ export const crearPase = (sesionHash: string, usuarioId: number): string => {
  * Consume un pase (se borra al leerlo, aunque esté vencido) y, si valía y la sesión de la web sigue andando con el
  * permiso, crea la sesión de ERP. Devuelve el id que va en la cookie, o null.
  */
-export const canjearPase = (pase: string | null): { id: string; vence: Date } | null => {
+export const canjearPase = (pase: string | null, ip: string): { id: string; vence: Date } | null => {
 	if (!pase || pase.length > 100) return null;
-	const fila = db().prepare('DELETE FROM pases_erp WHERE hash = ? RETURNING usuario_id, sesion_hash, vence').get(sha256(pase)) as
-		{ usuario_id: number; sesion_hash: string; vence: string } | undefined;
+	const fila = db().prepare('DELETE FROM pases_erp WHERE hash = ? RETURNING usuario_id, sesion_hash, vence, ip').get(sha256(pase)) as
+		{ usuario_id: number; sesion_hash: string; vence: string; ip: string | null } | undefined;
 	if (!fila || new Date(fila.vence).getTime() < Date.now()) return null;
+	// Se canjea desde la misma red que lo pidió (la misma IP, o la misma /64 en IPv6): un pase copiado no sirve en otro lado.
+	if (fila.ip !== null && fila.ip !== claveIp(ip)) return null;
 	const web = sesionPorHash(fila.sesion_hash);
 	if (!web || web.usuario.id !== fila.usuario_id || !puede(web.usuario, 'usarErp')) return null;
 	const id = tokenAleatorio(32);
@@ -109,7 +112,7 @@ const aLaWeb = (volver: string): Response => redirigir(`${origenCanonico}/acceso
  * - /hf-acceso/verificar: 200 con el usuario si la sesión vale; si no, 302 a hermesf.ar (401 para la API de ERP-H).
  * - /hf-acceso/entrar: canjea el pase, pone la cookie de ERP y vuelve a la ruta pedida.
  */
-export const atenderPuertaErp = (request: Request, url: URL): Response => {
+export const atenderPuertaErp = (request: Request, url: URL, ip: string): Response => {
 	if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Método no permitido.', { status: 405, headers: SIN_CACHE });
 
 	if (url.pathname === '/hf-acceso/verificar') {
@@ -129,7 +132,7 @@ export const atenderPuertaErp = (request: Request, url: URL): Response => {
 
 	if (url.pathname === '/hf-acceso/entrar') {
 		const volver = rutaErp(url.searchParams.get('volver'));
-		const sesion = canjearPase(url.searchParams.get('pase'));
+		const sesion = canjearPase(url.searchParams.get('pase'), ip);
 		// Un pase vencido o usado: de vuelta a la web, que da otro (o pide la llave, si la sesión ya no vale).
 		if (!sesion) return aLaWeb(volver);
 		return new Response(null, { status: 302, headers: { ...SIN_CACHE, Location: volver, 'Set-Cookie': cookieErp(sesion.id, sesion.vence) } });
@@ -178,7 +181,7 @@ const json = (cuerpo: unknown, status = 200): Response => Response.json(cuerpo, 
  * - POST /hf-interno/vincular {codigo, chat}: canjea un código del panel y le asigna el chat a esa persona.
  */
 export const atenderInterno = async (request: Request, url: URL): Promise<Response> => {
-	if (!erpSecreto || !igualesSeguro(request.headers.get('x-erph-proxy') || '', erpSecreto)) return json({ error: 'No.' }, 403);
+	if (!erpBotSecreto || !igualesSeguro(request.headers.get('x-erph-bot') || '', erpBotSecreto)) return json({ error: 'No.' }, 403);
 	if (url.pathname === '/hf-interno/chat' && request.method === 'GET') {
 		const chat = (url.searchParams.get('id') || '').slice(0, 40);
 		const u = db().prepare('SELECT id, usuario, nombre, rol FROM usuarios WHERE telegram_chat = ? AND activo = 1').get(chat) as FilaUsuario | undefined;
@@ -189,7 +192,9 @@ export const atenderInterno = async (request: Request, url: URL): Promise<Respon
 		const datos = (await request.json().catch(() => ({}))) as { codigo?: unknown; chat?: unknown };
 		const codigo = typeof datos.codigo === 'string' ? datos.codigo.trim().toUpperCase().slice(0, 20) : '';
 		const chat = typeof datos.chat === 'string' || typeof datos.chat === 'number' ? String(datos.chat).slice(0, 40) : '';
-		if (!codigo || !/^-?\d+$/.test(chat)) return json({ error: 'Faltan datos.' }, 400);
+		// Solo chats privados (un id positivo): en un grupo, cualquiera de sus miembros actuaría como esa persona.
+		if (!codigo || !/^\d+$/.test(chat)) return json({ error: 'Solo se vincula un chat privado con el bot.' }, 400);
+		if (!dentroDelRitmo('vincular-telegram', 30, 60_000)) return json({ error: 'Demasiados intentos. Esperá un minuto.' }, 429);
 		const fila = db().prepare('DELETE FROM vinculos_telegram WHERE hash = ? RETURNING usuario_id, vence').get(sha256(codigo)) as { usuario_id: number; vence: string } | undefined;
 		if (!fila || new Date(fila.vence).getTime() < Date.now()) return json({ error: 'Ese código no sirve.' }, 404);
 		const u = db().prepare('SELECT id, usuario, nombre, rol FROM usuarios WHERE id = ? AND activo = 1').get(fila.usuario_id) as FilaUsuario | undefined;
@@ -207,9 +212,9 @@ export const atenderInterno = async (request: Request, url: URL): Promise<Respon
 
 /** Los grupos de ERP-H (para las casillas del panel), preguntándole a ERP-H por adentro. null si no se pudo. */
 export const gruposDeErp = async (): Promise<Array<{ id: string; name: string }> | null> => {
-	if (!erpSecreto) return null;
+	if (!erpGruposSecreto) return null;
 	try {
-		const r = await fetch(`${erpInterno}/api/interno/grupos`, { headers: { 'X-ERPH-Proxy': erpSecreto }, signal: AbortSignal.timeout(3000) });
+		const r = await fetch(`${erpInterno}/api/interno/grupos`, { headers: { 'X-ERPH-Grupos': erpGruposSecreto }, signal: AbortSignal.timeout(3000) });
 		if (!r.ok) return null;
 		const datos = (await r.json()) as { grupos?: Array<{ id: string; name: string }> };
 		return Array.isArray(datos.grupos) ? datos.grupos.filter((g) => typeof g?.id === 'string' && typeof g?.name === 'string') : null;

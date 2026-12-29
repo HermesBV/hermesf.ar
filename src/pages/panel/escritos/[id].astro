@@ -25,7 +25,7 @@ if (Astro.request.method === 'POST') {
 			const archivo = await subirArchivo(f, 'archivo', u.id);
 			if (archivo && !archivo.ok) error = archivo.error;
 			else if (archivo && !['pdf', 'pptx'].includes(archivo.valor.extension)) error = 'El archivo tiene que ser PDF o PPTX.';
-			else if (editarObra(id, d.valor, archivo?.ok ? archivo.valor : null)) return despuesDe(`/panel/escritos/${id}`, 'Guardado.');
+			else if (await editarObra(id, d.valor, archivo?.ok ? archivo.valor : null)) return despuesDe(`/panel/escritos/${id}`, 'Guardado.');
 			else error = 'Esa obra ya no estaba.';
 		}
 	}

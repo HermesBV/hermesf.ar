@@ -1,7 +1,7 @@
 /** Tomar un archivo de un formulario del panel y guardarlo en media/ (con los controles de media.ts). */
 
 import { db } from './db.ts';
-import { guardarArchivo, reconocerTipo, TAMANO_MAXIMO, type Archivo } from './media.ts';
+import { ArchivoRechazado, guardarArchivo, reconocerTipo, TAMANO_MAXIMO, type Archivo } from './media.ts';
 import type { Resultado } from './acceso/tipos.ts';
 
 /** Null si el campo vino vacío. El tipo se reconoce por el contenido, antes de guardar nada. */
@@ -17,6 +17,6 @@ export const subirArchivo = async (f: FormData, campo: string, usuarioId: number
 		const nombre = archivo.name.replace(/[\\/\u0000-\u001f"<>]/g, '_').slice(0, 200) || `archivo.${tipo.extension}`;
 		return { ok: true, valor: await guardarArchivo(db(), contenido, nombre, usuarioId) };
 	} catch (e) {
-		return { ok: false, error: e instanceof Error ? e.message : 'No se pudo guardar el archivo.' };
+		return { ok: false, error: e instanceof ArchivoRechazado ? e.message : 'No se pudo guardar el archivo.' };
 	}
 };

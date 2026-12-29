@@ -15,7 +15,8 @@ const tieneRespaldo = !!fila.hash_clave && !!fila.totp_cifrado;
 let error = '';
 
 if (Astro.request.method === 'POST') {
-	const f = await Astro.request.formData();
+	const f = await Astro.request.formData().catch(() => null);
+	if (!f) return new Response('El formulario llegó incompleto. Probá de nuevo.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 	if (!tokenValido(Astro.locals.sesion, f.get('_token'))) return noPermitido();
 	const r = await reautenticarConClave(u, f.get('clave'), f.get('codigo'), origenDe(Astro.locals));
 	if (r.ok) {

@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { abrirBase, usarBase, db } from '../src/lib/db.ts';
 import { crearSesion } from '../src/lib/acceso/sesiones.ts';
 import { crearUsuario, nuevoIdWebauthn } from '../src/lib/acceso/usuarios.ts';
+import { guardarPermisos } from '../src/lib/acceso/permisos.ts';
 import { cifrarSecreto, hashClave, nuevoSecretoTotp } from '../src/lib/acceso/respaldo.ts';
 import * as OTPAuth from 'otpauth';
 
@@ -196,6 +197,23 @@ describe('la biblioteca del panel, por rol', () => {
 		expect((await pedir('/panel/biblioteca/importar', { ...multipart({ _token: editor.token, accion: 'comparar', planilla: csv }, 'b.csv'), como: editor })).status).toBe(403);
 	});
 
+	it('con Biblioteca y sin Préstamos: no ve ni cambia a quién se prestó cada libro', async () => {
+		const ana = crearUsuario({ nombre: 'Ana Biblioteca', rol: 'editor', invitadoPor: null, idWebauthn: nuevoIdWebauthn() });
+		guardarPermisos(ana.id, ['editarLibros'], []);
+		const sesion = sesionDe(ana.id);
+		const fila = db().prepare("SELECT p.id, p.libro_id FROM prestamos p WHERE p.a_quien = 'NombreSecretoDePrueba'").get() as { id: number; libro_id: number };
+		const ficha = await (await pedir(`/panel/biblioteca/${fila.libro_id}`, { como: sesion })).text();
+		expect(ficha).toContain('Rayuela');
+		expect(ficha).not.toContain('NombreSecretoDePrueba');
+		expect(await (await pedir('/panel/biblioteca', { como: sesion })).text()).not.toContain('NombreSecretoDePrueba');
+		expect((await pedir('/panel/prestamos', { como: sesion })).status).toBe(403);
+		for (const accion of ['editar-prestamo', 'volvio', 'prestar']) {
+			const r = await pedir(`/panel/biblioteca/${fila.libro_id}`, { ...formulario({ _token: sesion.token, accion, prestamo: String(fila.id), a_quien: 'Otro nombre', hasta: '2026-12-01' }), como: sesion });
+			expect(r.status).toBe(403);
+		}
+		expect(db().prepare('SELECT a_quien, hasta FROM prestamos WHERE id = ?').get(fila.id)).toEqual({ a_quien: 'NombreSecretoDePrueba', hasta: null });
+	});
+
 	it('el admin importa un CSV: primero compara, después aplica', async () => {
 		const csv = new Blob(['Titulo,Autor,Editorial,Anio,Pais,Prestado\nRayuela,"Cortázar, J.",Alfaguara,1963,Argentina,Sí\nEl túnel,"Sabato, E.",Sur,1948,Argentina,No\n'], { type: 'text/csv' });
 		const vista = await (await pedir('/panel/biblioteca/importar', { ...multipart({ _token: admin.token, accion: 'comparar', planilla: csv }, 'b.csv'), como: admin })).text();
@@ -344,6 +362,41 @@ describe('lo que encontró la revisión de seguridad', () => {
 	});
 });
 
+describe('los límites de lo que se usa sin sesión', () => {
+	const opciones = (ip: string) => pedir('/api/acceso/ingreso/opciones', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json', Origin: BASE, 'X-Forwarded-For': ip } });
+
+	it('las opciones de la llave tienen un cupo por IP: una IP no agota el de las demás', async () => {
+		const estados: number[] = [];
+		for (let i = 0; i < 25; i++) estados.push((await opciones('203.0.113.77')).status);
+		expect(estados.slice(0, 20).every((e) => e === 200)).toBe(true);
+		expect(estados.slice(20).every((e) => e === 503 || e === 429)).toBe(true);
+		expect((await opciones('198.51.100.5')).status).toBe(200);
+	});
+
+	it('el ingreso tiene un ritmo por IP, y nunca da 500', async () => {
+		const estados: number[] = [];
+		for (let i = 0; i < 35; i++) {
+			const r = await pedir('/ingresar', { ...formulario({ usuario: 'nadie-ritmo', clave: 'una clave cualquiera', codigo: '123456' }), headers: { ...formulario({}).headers, 'X-Forwarded-For': '203.0.113.90' } });
+			estados.push(r.status);
+		}
+		expect(estados.some((e) => e === 429)).toBe(true);
+		expect(estados.every((e) => e < 500)).toBe(true);
+	});
+
+	it('un formulario roto es un 400, no un 500; los métodos que no se usan, 405; todo con sus cabeceras', async () => {
+		for (const ruta of ['/ingresar', '/panel/personas', '/panel/seguridad']) {
+			const r = await pedir(ruta, { method: 'POST', body: '--x\r\nbasura', headers: { 'Content-Type': 'multipart/form-data; boundary=otro', Origin: BASE }, como: admin });
+			expect(r.status, ruta).toBeLessThan(500);
+		}
+		const put = await pedir('/', { method: 'PUT', body: 'x', headers: { Origin: BASE } });
+		expect(put.status).toBe(405);
+		expect(put.headers.get('x-content-type-options')).toBe('nosniff');
+		const sinLargo = await pedir('/ingresar', { method: 'POST', headers: { Origin: BASE }, body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('x=1')); c.close(); } }), duplex: 'half' } as RequestInit);
+		expect(sinLargo.status).toBe(411);
+		expect(sinLargo.headers.get('content-security-policy')).toContain("default-src 'self'");
+	});
+});
+
 describe('entrar y salir por HTTP, con contraseña y código', () => {
 	it('abre la sesión con una cookie HttpOnly, Secure y SameSite, y salir la borra', async () => {
 		const secreto = nuevoSecretoTotp();
@@ -352,9 +405,10 @@ describe('entrar y salir por HTTP, con contraseña y código', () => {
 		// Un solo formulario: usuario, contraseña y código (Hermes, 29/12/2026). Con el código mal, no entra y lo dice.
 		const mal = await pedir('/ingresar', formulario({ usuario: u.usuario, clave: 'una frase larga de prueba', codigo: codigo === '000000' ? '111111' : '000000' }));
 		expect(mal.status).toBe(200);
-		expect(await mal.text()).toContain('El código no coincide.');
+		// El mismo mensaje con el código mal que con la contraseña mal: no dice cuál estaba bien.
+		expect(await mal.text()).toContain('El usuario, la contraseña o el código no coinciden.');
 		const sinCodigo = await pedir('/ingresar', formulario({ usuario: u.usuario, clave: 'otra clave', codigo }));
-		expect(await sinCodigo.text()).toContain('El usuario o la contraseña no coinciden.');
+		expect(await sinCodigo.text()).toContain('El usuario, la contraseña o el código no coinciden.');
 		const r = await pedir('/ingresar', formulario({ usuario: u.usuario, clave: 'una frase larga de prueba', codigo, volver: '/panel/seguridad' }));
 		expect(r.status).toBe(303);
 		expect(r.headers.get('location')).toBe('/panel/seguridad');

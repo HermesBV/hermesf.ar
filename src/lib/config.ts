@@ -44,11 +44,16 @@ export const vbiblioOrigen = vbiblioHost ? `${new URL(origenCanonico).protocol}/
 export const erpHost = (process.env.HERMESFAR_ERP_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
 export const erpOrigen = erpHost ? `${new URL(origenCanonico).protocol}//${erpHost}` : '';
 /**
- * HERMESFAR_ERP_SECRETO: el mismo secreto que ERP_H_PROXY_SECRET. Con él se hablan por adentro (127.0.0.1) hermesf.ar y
- * ERP-H: el bot de ERP-H pregunta de quién es un chat, y el panel le pide a ERP-H sus grupos (HERMESFAR_ERP_INTERNO, por
- * omisión http://127.0.0.1:8765). Sin él (o con menos de 32 caracteres), esas consultas no existen.
+ * Un secreto por cada par que se habla por adentro (127.0.0.1); ninguno es el que Caddy le pasa a ERP-H con la identidad,
+ * que hermesf.ar no tiene. Sin el secreto (o con menos de 32 caracteres), esa consulta no existe.
+ * - HERMESFAR_ERP_BOT_SECRETO (= ERP_H_BOT_SECRET de ERP-H): el bot de ERP-H le pregunta a hermesf.ar de quién es un
+ *   chat (/hf-interno).
+ * - HERMESFAR_ERP_GRUPOS_SECRETO (= ERP_H_GRUPOS_SECRET de ERP-H): el panel le pide a ERP-H sus grupos para las casillas
+ *   (HERMESFAR_ERP_INTERNO, por omisión http://127.0.0.1:8765).
  */
-export const erpSecreto = (() => { const s = (process.env.HERMESFAR_ERP_SECRETO || '').trim(); return s.length >= 32 ? s : ''; })();
+const secreto = (nombre: string): string => { const s = (process.env[nombre] || '').trim(); return s.length >= 32 ? s : ''; };
+export const erpBotSecreto = secreto('HERMESFAR_ERP_BOT_SECRETO');
+export const erpGruposSecreto = secreto('HERMESFAR_ERP_GRUPOS_SECRETO');
 export const erpInterno = (process.env.HERMESFAR_ERP_INTERNO || 'http://127.0.0.1:8765').replace(/\/$/, '');
 
 /** Prepara las carpetas de datos (la base, media/ y sus variantes). */

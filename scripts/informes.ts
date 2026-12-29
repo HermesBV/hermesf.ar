@@ -15,27 +15,45 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { avisar } from '../src/lib/alertas.ts';
 import { db } from '../src/lib/db.ts';
-import { ErrorEstructura, prepararNuevos, publicar, ultimoPublicado, type Dependencias } from '../src/lib/informes.ts';
+import { ErrorEstructura, esDelIiep, prepararNuevos, publicar, ultimoPublicado, type Dependencias } from '../src/lib/informes.ts';
 
 const soloVer = process.argv.includes('--ver');
 const AGENTE = 'hermesf.ar-informes/1.0 (+https://hermesf.ar)';
 const MAX = 40 * 1024 * 1024;
 
-const pedir = async (url: string): Promise<Response> => {
-	const r = await fetch(url, { headers: { 'User-Agent': AGENTE }, signal: AbortSignal.timeout(60_000), redirect: 'follow' });
-	if (!r.ok) throw new Error(`${url} respondió ${r.status}`);
-	if (Number(r.headers.get('content-length') || 0) > MAX) throw new Error(`${url} pasa de 40 MB`);
-	await new Promise((listo) => setTimeout(listo, 1000)); // de a un pedido por segundo
-	return r;
+/**
+ * Pide una dirección del IIEP y devuelve el cuerpo, con un tope de 40 MB que se mira mientras llega (no solo por lo que
+ * dice la cabecera). Las redirecciones se siguen a mano, hasta 3, y cada destino tiene que ser también del IIEP.
+ */
+const pedir = async (url: string): Promise<Buffer> => {
+	let actual = url;
+	for (let saltos = 0; ; saltos++) {
+		if (!esDelIiep(actual)) throw new Error(`${actual} no es una dirección del IIEP`);
+		const r = await fetch(actual, { headers: { 'User-Agent': AGENTE }, signal: AbortSignal.timeout(60_000), redirect: 'manual' });
+		if (r.status >= 300 && r.status < 400) {
+			const destino = r.headers.get('location');
+			await r.body?.cancel();
+			if (!destino || saltos >= 3) throw new Error(`${actual} redirige de más`);
+			actual = new URL(destino, actual).href;
+			continue;
+		}
+		if (!r.ok) throw new Error(`${actual} respondió ${r.status}`);
+		if (Number(r.headers.get('content-length') || 0) > MAX) throw new Error(`${actual} pasa de 40 MB`);
+		const partes: Buffer[] = [];
+		let total = 0;
+		for await (const parte of r.body ?? []) {
+			total += parte.length;
+			if (total > MAX) throw new Error(`${actual} pasa de 40 MB`);
+			partes.push(Buffer.from(parte));
+		}
+		await new Promise((listo) => setTimeout(listo, 1000)); // de a un pedido por segundo
+		return Buffer.concat(partes);
+	}
 };
 
 const dependencias: Dependencias = {
-	obtener: async (url) => (await pedir(url)).text(),
-	bajar: async (url) => {
-		const b = Buffer.from(await (await pedir(url)).arrayBuffer());
-		if (b.length > MAX) throw new Error(`${url} pasa de 40 MB`);
-		return b;
-	},
+	obtener: async (url) => (await pedir(url)).toString('utf8'),
+	bajar: async (url) => pedir(url),
 	textoDelPdf: (pdf) => {
 		const carpeta = mkdtempSync(join(tmpdir(), 'hermesfar-informe-'));
 		try {

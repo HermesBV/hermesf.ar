@@ -154,7 +154,28 @@ export const avisar = async (a: Alerta): Promise<Resultado> => {
 	return resultado;
 };
 
-/** Para el servidor: manda la alerta sin esperar la respuesta (nunca demora una página). */
+/**
+ * Para el servidor: avisa sin demorar la página. En el VPS (HERMESFAR_ALERTAS_DIFERIDAS=1) el sitio no sale a internet:
+ * la alerta queda en la base y la manda la vigilancia, que corre cada 5 minutos (enviarPendientes).
+ */
 export const avisarSinEsperar = (a: Alerta): void => {
+	if (process.env.HERMESFAR_ALERTAS_DIFERIDAS === '1') {
+		try {
+			db().prepare('INSERT INTO alertas_pendientes (alerta) VALUES (?)').run(JSON.stringify(a));
+		} catch (e) {
+			console.error('[alertas] no se pudo dejar la alerta para la vigilancia:', e instanceof Error ? e.message : e);
+		}
+		return;
+	}
 	void avisar(a).catch(() => {});
+};
+
+/** Manda las alertas que dejó el sitio (la vigilancia). Cada una se saca de la base antes de mandarla. */
+export const enviarPendientes = async (): Promise<number> => {
+	const filas = db().prepare('SELECT id, alerta FROM alertas_pendientes ORDER BY id LIMIT 50').all() as Array<{ id: number; alerta: string }>;
+	for (const f of filas) {
+		db().prepare('DELETE FROM alertas_pendientes WHERE id = ?').run(f.id);
+		try { await avisar(JSON.parse(f.alerta) as Alerta); } catch { /* avisar no tira; una fila rota se descarta */ }
+	}
+	return filas.length;
 };

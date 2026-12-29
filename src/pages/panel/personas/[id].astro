@@ -20,7 +20,8 @@ if (!persona || !persona.activo) return new Response(null, { status: 404 });
 
 let aviso = '';
 if (Astro.request.method === 'POST' && persona.rol !== 'admin') {
-	const f = await Astro.request.formData();
+	const f = await Astro.request.formData().catch(() => null);
+	if (!f) return new Response('El formulario llegó incompleto. Probá de nuevo.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 	if (!tokenValido(Astro.locals.sesion, f.get('_token'))) return noPermitido();
 	if (f.get('accion') === 'desvincular') {
 		desvincularTelegram(persona.id);

@@ -22,6 +22,9 @@ if (Astro.request.method === 'POST') {
 		const d = validarLibro(f);
 		if (d.ok && editarLibro(id, d.valor, u.id)) return despuesDe(aqui, 'Guardado.');
 		error = d.ok ? 'No se pudo guardar: el libro no está o fue borrado.' : d.error;
+	} else if (['prestar', 'editar-prestamo', 'volvio'].includes(String(accion)) && !puede(u, 'verPrestamos')) {
+		// A quién se prestó cada libro es de la casilla Préstamos, no de la de Biblioteca.
+		return noPermitido();
 	} else if (accion === 'prestar') {
 		const r = prestar(id, String(f.get('a_quien') || ''), validarFecha(f.get('desde')), String(f.get('nota') || ''), u.id);
 		if (r.ok) return despuesDe(aqui, 'Anotado el préstamo.');
@@ -44,7 +47,7 @@ if (Astro.request.method === 'POST') {
 
 const l = id ? libroPanel(id) : null;
 if (!l) return new Response('Ese libro no está.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-const historial = historialPrestamos(id).filter((p) => p.hasta);
+const historial = puede(u, 'verPrestamos') ? historialPrestamos(id).filter((p) => p.hasta) : [];
 const esLeyendo = ajuste('leyendo') === String(id);
 const token = Astro.locals.sesion!.tokenFormularios;
 ---
@@ -68,7 +71,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 		</section>
 
 		<div class="columna">
-			<section class="caja">
+			{puede(u, 'verPrestamos') && <section class="caja">
 				<h2 class="caja__titulo">Préstamo</h2>
 				{l.prestamo ? (
 					<>
@@ -101,7 +104,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 						<ul class="renglones">{historial.map((p) => <li class="renglon"><span class="renglon__texto"><b>{p.a_quien || 'Sin anotar'}</b><small>{p.desde ? fechaCorta(p.desde) : '¿?'} → {fechaCorta(p.hasta!)}{p.nota && ` · ${p.nota}`}</small></span></li>)}</ul>
 					</details>
 				)}
-			</section>
+			</section>}
 
 			{puede(u, 'editarContenido') && !l.borrado_en && (
 				<section class="caja">

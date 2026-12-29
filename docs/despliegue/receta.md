@@ -130,7 +130,7 @@ sudo grep -c '^HERMESFAR_CLAVE=.\{44\}$' /etc/hermesfar/env   # 1
 #     se activan sacando los # de su bloque (ERP-H, con su dominio real; la vBiblioteca, en §4.8).
 sudo cp /opt/hermesfar/repo/deploy/caddy/Caddyfile /etc/caddy/Caddyfile
 sudo -u caddy caddy validate --config /etc/caddy/Caddyfile   # como caddy: validado como root, deja logs de root
-sudo systemctl reload caddy
+sudo systemctl restart caddy
 
 # 4.6 El cortafuegos (si no estaba por la guía de ERP-H; en Vultr, además, el firewall del panel con 22, 80 y 443).
 sudo apt install -y ufw && sudo ufw allow 22 && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw --force enable
@@ -153,7 +153,7 @@ cambian.
    sudo cp /opt/hermesfar/actual/deploy/caddy/Caddyfile /etc/caddy/Caddyfile
    sudo sed -i 's/^# viblio.hermesf.ar {/viblio.hermesf.ar {/; s/^# \timport hermesfar$/\timport hermesfar/; /^viblio.hermesf.ar {/,/^# }/ s/^# }/}/' /etc/caddy/Caddyfile
    sudo grep -A2 '^viblio' /etc/caddy/Caddyfile        # viblio.hermesf.ar { import hermesfar }
-   sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+   sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl restart caddy
    sudo grep -q '^HERMESFAR_VBIBLIO_HOST=' /etc/hermesfar/env || echo 'HERMESFAR_VBIBLIO_HOST=viblio.hermesf.ar' | sudo tee -a /etc/hermesfar/env
    sudo systemctl restart hermesfar
    ```
@@ -161,6 +161,12 @@ cambian.
 
 Para volver atrás: un `#` delante de `HERMESFAR_VBIBLIO_HOST` en `/etc/hermesfar/env` y reiniciar. Ojo: los
 navegadores recuerdan un 301, así que conviene no cambiarle el nombre al subdominio después.
+
+**Caddy y sus cambios:** la API de administración de Caddy está cerrada (`admin off`), así que después de cambiar el
+Caddyfile va `sudo systemctl restart caddy`; `reload` no anda.
+
+**El espacio para archivos:** los archivos subidos tienen un cupo total, de 2 GB por omisión
+(`HERMESFAR_MEDIA_CUOTA_MB` en `/etc/hermesfar/env`). Las subidas grandes se atienden de a una.
 
 **4.9 El respaldo en la nube:** `docs/respaldo-nube.md` (los programas, conectar Drive, la contraseña en Bitwarden).
 
@@ -229,9 +235,19 @@ Desde la PC, en la carpeta del repo, con la rama ya subida a GitHub:
 deploy/publicar.sh v2         # o un tag, o un commit
 ```
 
-La instalación respalda la base, arma la versión aparte (el sitio sigue andando con la anterior mientras tanto), la
-cambia de forma atómica, pone sus unidades de systemd y la prueba. Si la prueba falla, vuelve sola a la anterior (con
-sus unidades) y lo dice.
+Antes de tocar nada, `publicar.sh` muestra **qué se va a publicar**:
+- el commit, quién lo hizo y cuándo;
+- los commits nuevos respecto de lo que está andando;
+- si cambia algo de `deploy/` (lo que corre como root), el detalle entero.
+
+Pide escribir `s` para seguir, e instala **ese commit exacto**, aunque la rama se mueva mientras tanto.
+
+La instalación respalda la base y arma la versión aparte, mientras el sitio sigue andando con la anterior. El armado no
+corre como root ni ejecuta scripts de instalación de las dependencias: lo hace el usuario `hermesfar-build`, que la
+instalación crea la primera vez. Después cambia la versión de forma atómica, pone sus unidades de systemd (solo las que
+corren el código del sitio) y la prueba. Si la prueba falla, vuelve sola a la anterior (con sus unidades) y lo dice.
+
+**Conviene proteger la rama `v2` en GitHub** (Settings → Branches): sin force-push, y con los cambios por PR revisado.
 
 `publicar.sh` corre siempre el instalador de la versión que se instala, no el de la que está andando: un cambio en la
 instalación o en un timer rige desde esa misma publicación. **Publicar es siempre a mano**, con este script y la
@@ -326,7 +342,7 @@ Hermes.
 | `hermesfar-respaldo` | todos los días a las 4:30 | Respalda la base y `media/` | Alerta «El respaldo diario falló» |
 | `hermesfar-nube` | todos los días a las 5:30 | Sube los respaldos a Drive, cifrados, y aplica la retención (los domingos, además, verifica) | Alerta «Falló hermesfar-nube.service»; sin configurar, no hace nada |
 | `hermesfar-informes` | el 8 de cada mes a las 10 | Busca informes nuevos del IIEP; si hay, los baja, los verifica y los publica (y avisa) | Alerta; no publica nada a medias |
-| `hermesfar-vigilar` | cada 5 minutos | Revisa: el sitio responde, el respaldo es reciente, queda disco, no hay una ráfaga de ingresos fallidos, el scraper corrió, la base está sana, la nube subió en los últimos 3 días (o, si no está configurada, lo recuerda una vez por semana) | Avisa lo que encuentre |
+| `hermesfar-vigilar` | cada 5 minutos | Manda los avisos que dejó el sitio (el sitio no sale a internet). Revisa: el sitio responde, el respaldo es reciente, queda disco, no hay una ráfaga de ingresos fallidos, el scraper corrió, la base está sana, la nube subió en los últimos 3 días (o, si no está configurada, lo recuerda una vez por semana) | Avisa lo que encuentre |
 
 Cualquiera de estas unidades que termine con error dispara `hermesfar-alerta@`, que avisa por los canales configurados.
 El scraper también se puede correr a mano (§5.3), y con `--ver` muestra lo que publicaría sin tocar nada.

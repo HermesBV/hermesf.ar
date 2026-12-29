@@ -28,6 +28,10 @@ PUERTO="${HERMESFAR_PUERTO:-4321}"
 REINICIAR="${HERMESFAR_REINICIAR:-systemctl restart hermesfar}"
 CONSERVAR="${HERMESFAR_VERSIONES:-5}"
 ENTORNO="${HERMESFAR_ENTORNO:-/etc/hermesfar/env}"
+# Quién arma la versión (npm ci y el build): un usuario sin privilegios, no root. Vacío (para ensayar), el que corre.
+CONSTRUCTOR="${HERMESFAR_CONSTRUCTOR-hermesfar-build}"
+# Quién corre el respaldo previo: el usuario del servicio, dueño de los datos. Vacío (para ensayar), el que corre.
+SERVICIO="${HERMESFAR_SERVICIO-hermesfar}"
 export HERMESFAR_DATOS="$DATOS"
 # Si la vBiblioteca está en su subdominio, la prueba de humo la pide con ese nombre (y /vbiblioteca tiene que redirigir).
 VBIBLIO="${HERMESFAR_VBIBLIO_HOST-$(sed -n 's/^HERMESFAR_VBIBLIO_HOST=//p' "$ENTORNO" 2>/dev/null | tail -n 1 | tr -d "\"' ")}"
@@ -35,6 +39,7 @@ VBIBLIO="${HERMESFAR_VBIBLIO_HOST-$(sed -n 's/^HERMESFAR_VBIBLIO_HOST=//p' "$ENT
 ERP="${HERMESFAR_ERP_HOST-$(sed -n 's/^HERMESFAR_ERP_HOST=//p' "$ENTORNO" 2>/dev/null | tail -n 1 | tr -d "\"' ")}"
 
 decir() { printf '\n== %s\n' "$*"; }
+como() { local quien="$1"; shift; if [ -n "$quien" ]; then runuser -u "$quien" -- "$@"; else "$@"; fi; }
 
 # La prueba de humo. Primero, que la que responde sea la versión esperada (si no, un servidor viejo que no soltó el
 # puerto daría por buena una versión que ni arrancó); después, las páginas principales.
@@ -78,7 +83,7 @@ if [ -L "$RAIZ/actual" ] && [ -d "$RAIZ/actual" ]; then ANTERIOR="$(readlink -f 
 
 decir "1. Respaldo previo"
 if [ -n "$ANTERIOR" ] && [ -f "$DATOS/hermesfar.db" ]; then
-	(cd "$ANTERIOR" && node scripts/respaldo.ts "$RESPALDOS")
+	(cd "$ANTERIOR" && como "$SERVICIO" env HERMESFAR_DATOS="$DATOS" node scripts/respaldo.ts "$RESPALDOS")
 else
 	echo "  (primera instalación: no hay base que respaldar)"
 fi
@@ -91,12 +96,21 @@ NUEVA="$RAIZ/versiones/$(date -u +%Y%m%dT%H%M%SZ)-${COMMIT:0:10}"
 mkdir -p "$NUEVA"
 git -C "$RAIZ/repo" archive "$COMMIT" | tar -x -C "$NUEVA"
 echo "$COMMIT" > "$NUEVA/COMMIT"
+# Se arma sin root y sin los scripts de instalación de las dependencias (ninguna los necesita: better-sqlite3 y sharp
+# traen sus binarios). Después la carpeta pasa a root: el servicio la lee, nadie la cambia.
+if [ -n "$CONSTRUCTOR" ] && ! id -u "$CONSTRUCTOR" >/dev/null 2>&1; then
+	useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$CONSTRUCTOR"
+fi
+[ -n "$CONSTRUCTOR" ] && chown -R "$CONSTRUCTOR:$CONSTRUCTOR" "$NUEVA"
 (
 	cd "$NUEVA"
-	ASTRO_TELEMETRY_DISABLED=1 npm ci --no-audit --no-fund --loglevel=error
-	npm run build --silent
-	npm prune --omit=dev --no-audit --no-fund --loglevel=error
+	ARMAR=(env HOME="$NUEVA/.armado" npm_config_cache="$NUEVA/.armado/npm" ASTRO_TELEMETRY_DISABLED=1)
+	como "$CONSTRUCTOR" "${ARMAR[@]}" npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+	como "$CONSTRUCTOR" "${ARMAR[@]}" npm run build --silent
+	como "$CONSTRUCTOR" "${ARMAR[@]}" npm prune --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error
 )
+rm -rf "$NUEVA/.armado"
+[ -n "$CONSTRUCTOR" ] && chown -R root:root "$NUEVA"
 echo "  armada en $NUEVA"
 
 decir "3. Cambiar a la versión nueva"

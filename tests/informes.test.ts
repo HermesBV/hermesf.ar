@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { abrirBase, db, usarBase } from '../src/lib/db.ts';
 import { guardarCache, leerCache } from '../src/lib/cache.ts';
 import { obra, obras } from '../src/lib/contenido.ts';
-import { ErrorEstructura, LISTADO, mesDelNumero, parsearInforme, parsearListado, prepararNuevos, publicar, ultimoPublicado, type Dependencias } from '../src/lib/informes.ts';
+import { ErrorEstructura, LISTADO, mesDelNumero, parsearInforme, parsearListado, prepararNuevos, publicar, ultimoPublicado, type Dependencias, esDelIiep } from '../src/lib/informes.ts';
 
 const fixture = (n: string) => readFileSync(new URL(`./fixtures/iiep/${n}.html`, import.meta.url), 'utf8');
 const PAGINAS: Record<string, string> = {
@@ -103,5 +103,16 @@ describe('publicar los nuevos', () => {
 		expect(obra('informe-coyuntura-19')).toBeNull();
 		expect(ultimoPublicado()).toBe(20);
 		expect(await prepararNuevos(dependencias())).toEqual([]);
+	});
+});
+
+describe('las direcciones que el scraper acepta', () => {
+	it('solo https, el host y el puerto de siempre, sin usuario, en /iiep/', () => {
+		expect(esDelIiep('https://economicas.uba.ar/iiep/informe')).toBe(true);
+		expect(esDelIiep('https://www.economicas.uba.ar/iiep/informe')).toBe(true);
+		for (const mala of ['https://economicas.uba.ar:8443/iiep/x', 'http://economicas.uba.ar/iiep/x', 'https://economicas.uba.ar@otro.ejemplo/iiep/x',
+			'https://u:p@economicas.uba.ar/iiep/x', 'https://economicas.uba.ar.otro.ejemplo/iiep/x', 'https://economicas.uba.ar/otra/x', 'https://127.0.0.1/iiep/x']) {
+			expect(esDelIiep(mala), mala).toBe(false);
+		}
 	});
 });

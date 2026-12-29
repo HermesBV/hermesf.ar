@@ -13,6 +13,8 @@
 
 UNIDADES="${HERMESFAR_SYSTEMD:-/etc/systemd/system}"
 SYSTEMCTL="${HERMESFAR_SYSTEMCTL:-systemctl}"
+# Lo único que puede correr una unidad: node o bash sobre el código del sitio. Otra cosa no se instala.
+EXEC_PERMITIDO="${HERMESFAR_EXEC_PERMITIDO:-^(/usr/bin/node|/bin/bash) /opt/hermesfar/actual/}"
 
 # Las unidades del sitio: archivos hermesfar*.service y hermesfar*.timer (no las carpetas .d de ajustes locales).
 _es_unidad() { case "$1" in hermesfar*.service | hermesfar*.timer) return 0 ;; *) return 1 ;; esac; }
@@ -25,6 +27,13 @@ sincronizar_unidades() {
 	local -a nuevas=() cambiadas=() sobran=()
 	_fallo=0
 	if [ ! -d "$origen" ]; then echo "  (la versión no trae unidades de systemd: no se tocan)"; return 0; fi
+	for f in "$origen"/hermesfar*; do
+		[ -f "$f" ] && _es_unidad "$(basename "$f")" || continue
+		if grep -E '^ExecStart(Pre|Post)?=' "$f" | sed -E 's/^ExecStart(Pre|Post)?=[-@+!:]*//' | grep -vqE "$EXEC_PERMITIDO"; then
+			echo "  ✗ $(basename "$f") corre algo fuera del sitio: no se instala ninguna unidad"
+			return 1
+		fi
+	done
 	mkdir -p "$UNIDADES"
 
 	for f in "$origen"/hermesfar*; do

@@ -18,6 +18,8 @@ import { defineMiddleware } from 'astro:middleware';
 import { claveDeCache, guardarCache, leerCache } from './lib/cache.ts';
 import { enProduccion, erpHost, origenCanonico, origenes, vbiblioHost } from './lib/config.ts';
 import { atenderInterno, atenderPuertaErp } from './lib/acceso/erp.ts';
+import { DemasiadosDesafios } from './lib/acceso/desafios.ts';
+import { claveIp, dentroDelRitmo } from './lib/ritmo.ts';
 import { enlaceVbiblio } from './lib/enlaces.ts';
 import { db } from './lib/db.ts';
 import { podarRegistroSiToca } from './lib/acceso/registro.ts';
@@ -84,7 +86,41 @@ const decodificar = (ruta: string): string => {
 	try { return decodeURIComponent(ruta); } catch { return ruta; }
 };
 
+/** Los métodos que usa el sitio; el resto (TRACE, PUT…) se corta antes de todo. */
+const METODOS = new Set(['GET', 'HEAD', 'POST', 'OPTIONS']);
+/** Las rutas de acceso que se usan sin sesión: con un ritmo por IP (agrupada por /64 en IPv6). */
+const ACCESO_SIN_SESION = /^\/(?:api\/acceso\/|ingresar$|invitacion\/)/;
+
+/** Las cabeceras de seguridad en cualquier respuesta (también las tempranas: redirecciones, 4xx de texto). */
+const conCabeceras = (r: Response): Response => {
+	try { cabecerasSeguridad(r.headers); return r; } catch {
+		const h = new Headers(r.headers);
+		cabecerasSeguridad(h);
+		return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+	}
+};
+
+/** Las subidas grandes, de a una: el cuerpo se lee entero en memoria (y el sitio tiene un tope de 400 MB). */
+let subidasEnCurso = 0;
+const MAX_SUBIDAS = 1;
+
 export const onRequest = defineMiddleware(async (ctx, next) => {
+	if (!METODOS.has(ctx.request.method)) return conCabeceras(texto(405, 'Método no permitido.'));
+	const esSubida = ctx.request.method === 'POST' && SUBIDAS.test(ctx.url.pathname);
+	if (esSubida && subidasEnCurso >= MAX_SUBIDAS) return conCabeceras(texto(503, 'Hay otra subida en curso. Probá de nuevo en un momento.'));
+	if (esSubida) subidasEnCurso++;
+	try {
+		return conCabeceras(await atender(ctx, next));
+	} catch (e) {
+		// Un cupo de desafíos lleno nunca es un 500: es «probá en unos minutos».
+		if (e instanceof DemasiadosDesafios) return conCabeceras(texto(503, e.message));
+		throw e;
+	} finally {
+		if (esSubida) subidasEnCurso--;
+	}
+});
+
+const atender = async (ctx: Parameters<Parameters<typeof defineMiddleware>[0]>[0], next: Parameters<Parameters<typeof defineMiddleware>[0]>[1]): Promise<Response> => {
 	const { request, url, locals, cookies } = ctx;
 	const metodo = request.method;
 	const escribe = !['GET', 'HEAD', 'OPTIONS'].includes(metodo);
@@ -103,7 +139,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 	// La puerta de ERP-H (src/lib/acceso/erp.ts): en erp.hermesf.ar, hermesf.ar atiende solo /hf-acceso/…, con sus
 	// propias cabeceras de seguridad, sin la sesión de la web (su cookie no viaja a ese subdominio) y sin caché.
 	if (erpHost && host === erpHost) {
-		const r = atenderPuertaErp(request, url);
+		const r = atenderPuertaErp(request, url, ipDe(request, () => ctx.clientAddress));
 		cabecerasSeguridad(r.headers);
 		return r;
 	}
@@ -153,6 +189,11 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 	locals.agente = request.headers.get('user-agent')?.slice(0, 300) || '';
 	podarRegistroSiToca();
 
+	// El ritmo de lo que se usa sin sesión (opciones de la llave, ingreso, invitaciones): 30 por minuto por IP.
+	if (metodo === 'POST' && ACCESO_SIN_SESION.test(url.pathname) && !dentroDelRitmo(`acceso:${claveIp(locals.ip)}`, 30, 60_000)) {
+		return texto(429, 'Demasiados pedidos seguidos. Esperá un minuto y probá de nuevo.');
+	}
+
 	// 4. Lo que escribe viene del propio sitio.
 	if (escribe && !mismoOrigen(request, url)) return texto(403, 'Pedido rechazado: no viene de este sitio.');
 
@@ -201,4 +242,4 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 		return new Response(respuesta.body, { status: respuesta.status, statusText: respuesta.statusText, headers: h });
 	}
 	return respuesta;
-});
+};

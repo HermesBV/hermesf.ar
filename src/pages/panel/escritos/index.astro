@@ -22,7 +22,7 @@ if (Astro.request.method === 'POST') {
 		else if (!archivo.ok) error = archivo.error;
 		else if (!['pdf', 'pptx'].includes(archivo.valor.extension)) error = 'Para un escrito o una presentación, el archivo tiene que ser PDF o PPTX.';
 		else {
-			crearObra(d.valor, archivo.valor);
+			await crearObra(d.valor, archivo.valor);
 			return despuesDe('/panel/escritos', `Subido: «${d.valor.titulo}».${d.valor.publicada ? ' Ya se ve en el sitio.' : ''}`);
 		}
 	}

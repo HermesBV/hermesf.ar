@@ -101,6 +101,8 @@ actualiza acá primero.
   (`deploy/publicar.sh`, 28/12/2026). → `docs/despliegue/receta.md`.
 - **Publicar es siempre a mano** (28/12/2026), con `deploy/publicar.sh` y la contraseña de sudo de Hermes: nada se
   publica solo cuando se pushea. Ni un webhook, ni una acción de GitHub, ni un timer que baje versiones.
+  - **Antes de publicar, se ve qué y se confirma** (29/12/2026): el commit, lo que cambia y, si cambia la instalación, el
+    detalle. Se instala ese commit exacto, armado sin root.
 - **Publicar también pone los servicios** (28/12/2026): la instalación deja las unidades de systemd iguales a las de la
   versión (un timer que cambió se reinicia), y volver atrás las deja como estaban. → `deploy/unidades.sh`.
 - **El respaldo también va a la nube, cifrado** (28/12/2026; Hermes: «conviene q agreguemos respaldo en la nube en otro

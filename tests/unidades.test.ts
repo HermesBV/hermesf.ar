@@ -32,7 +32,7 @@ const version = (nombre: string, unidades: Record<string, string>): string => {
 const sincronizar = (carpeta: string): { salida: string; llamadas: string[] } => {
 	rmSync(registro, { force: true });
 	const salida = execFileSync('bash', ['-c', `. "${SCRIPT}" && sincronizar_unidades "$1"`, 'x', carpeta], {
-		env: { ...process.env, HERMESFAR_SYSTEMD: etc, HERMESFAR_SYSTEMCTL: systemctl },
+		env: { ...process.env, HERMESFAR_SYSTEMD: etc, HERMESFAR_SYSTEMCTL: systemctl, HERMESFAR_EXEC_PERMITIDO: '^/bin/true$' },
 		encoding: 'utf8',
 	});
 	const llamadas = existsSync(registro) ? readFileSync(registro, 'utf8').trim().split('\n') : [];
@@ -124,6 +124,24 @@ describe('sincronizar_unidades', () => {
 		} finally {
 			writeFileSync(systemctl, `#!/bin/sh\necho "$*" >> "${registro}"\n`);
 		}
+	});
+
+	it('una unidad que corre algo fuera del sitio no se instala, ni ninguna otra de esa versión', () => {
+		sincronizar(A);
+		const C = version('c', { 'hermesfar.service': SITIO, 'hermesfar-otra.service': '[Service]\nType=oneshot\nExecStart=/usr/bin/curl http://ejemplo\n' });
+		let codigo = 0;
+		try { sincronizar(C); } catch (e) { codigo = (e as { status: number }).status; }
+		expect(codigo).toBe(1);
+		expect(existsSync(join(etc, 'hermesfar-otra.service'))).toBe(false);
+		expect(existsSync(join(etc, 'hermesfar-vigilar.timer'))).toBe(true);
+	});
+
+	it('las unidades del repo corren solo lo del sitio', () => {
+		const salida = execFileSync('bash', ['-c', `. "${SCRIPT}" && sincronizar_unidades "$1"`, 'x', resolve('.')], {
+			env: { ...process.env, HERMESFAR_SYSTEMD: join(raiz, 'repo-etc'), HERMESFAR_SYSTEMCTL: systemctl },
+			encoding: 'utf8',
+		});
+		expect(salida).toContain('+ hermesfar.service');
 	});
 
 	it('una versión sin deploy/systemd no toca nada', () => {

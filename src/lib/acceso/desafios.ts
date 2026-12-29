@@ -10,19 +10,31 @@ import { cifrar, descifrar } from './cripto.ts';
 
 export type TipoDesafio = 'ingreso' | 'registro' | 'alta-llave' | 'alta-clave' | 'segundo-paso' | 'reautenticacion' | 'respaldo' | 'importacion';
 
-/** Tope de desafíos vivos: pedir opciones no requiere haber entrado, y no se puede llenar la base con eso. */
-const MAX_VIVOS = 5000;
+/**
+ * Los cupos de desafíos vivos. El único que se pide sin cuenta ni link es «ingreso» (las opciones de la llave): tiene su
+ * propio cupo, y además uno por IP, así que nadie llena la tabla de los demás. El resto (el paso del código, una
+ * invitación, reautenticar…) va en otro cupo, con un tope por persona.
+ */
+const MAX_INGRESO = 5000;
+const MAX_INGRESO_POR_IP = 20;
+const MAX_RESTO = 5000;
+const MAX_POR_PERSONA = 50;
 
 export class DemasiadosDesafios extends Error {}
 
-export const guardarDesafio = (tipo: TipoDesafio, valor: string, segundos: number, usuarioId: number | null = null, datos: unknown = null): string => {
+const cuantos = (sql: string, ...args: unknown[]): number => (db().prepare(sql).get(...args) as { n: number }).n;
+
+export const guardarDesafio = (tipo: TipoDesafio, valor: string, segundos: number, usuarioId: number | null = null, datos: unknown = null, ip: string | null = null): string => {
 	db().prepare('DELETE FROM desafios WHERE vence_en < ?').run(ahora());
-	if ((db().prepare('SELECT COUNT(*) AS n FROM desafios').get() as { n: number }).n >= MAX_VIVOS) {
-		throw new DemasiadosDesafios('Hay demasiados pedidos en curso. Probá en unos minutos.');
-	}
+	const lleno = tipo === 'ingreso'
+		? (ip !== null && cuantos("SELECT COUNT(*) AS n FROM desafios WHERE tipo = 'ingreso' AND ip = ?", ip) >= MAX_INGRESO_POR_IP)
+			|| cuantos("SELECT COUNT(*) AS n FROM desafios WHERE tipo = 'ingreso'") >= MAX_INGRESO
+		: (usuarioId !== null && cuantos('SELECT COUNT(*) AS n FROM desafios WHERE usuario_id = ?', usuarioId) >= MAX_POR_PERSONA)
+			|| cuantos("SELECT COUNT(*) AS n FROM desafios WHERE tipo <> 'ingreso'") >= MAX_RESTO;
+	if (lleno) throw new DemasiadosDesafios('Hay demasiados pedidos en curso. Probá en unos minutos.');
 	const id = randomUUID();
-	db().prepare('INSERT INTO desafios (id, tipo, valor, usuario_id, datos, vence_en) VALUES (?, ?, ?, ?, ?, ?)')
-		.run(id, tipo, valor, usuarioId, datos === null ? null : cifrar(JSON.stringify(datos)), enSegundos(segundos));
+	db().prepare('INSERT INTO desafios (id, tipo, valor, usuario_id, datos, vence_en, ip) VALUES (?, ?, ?, ?, ?, ?, ?)')
+		.run(id, tipo, valor, usuarioId, datos === null ? null : cifrar(JSON.stringify(datos)), enSegundos(segundos), ip);
 	return id;
 };
 

@@ -10,7 +10,7 @@ User=hermesfar
 Group=hermesfar
 WorkingDirectory=/opt/hermesfar/actual
 EnvironmentFile=/etc/hermesfar/env
-Environment=NODE_ENV=production HOST=127.0.0.1 PORT=4321 HERMESFAR_DATOS=/var/lib/hermesfar HERMESFAR_DETRAS_DE_PROXY=1 ASTRO_TELEMETRY_DISABLED=1
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=4321 HERMESFAR_DATOS=/var/lib/hermesfar HERMESFAR_DETRAS_DE_PROXY=1 ASTRO_TELEMETRY_DISABLED=1 HERMESFAR_ALERTAS_DIFERIDAS=1
 ExecStart=/usr/bin/node /opt/hermesfar/actual/dist/server/entry.mjs
 Restart=on-failure
 RestartSec=3
@@ -37,6 +37,14 @@ RestrictSUIDSGID=true
 LockPersonality=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ProtectProc=invisible
+# El sitio solo habla con esta máquina (Caddy, ERP-H): no sale a internet. Sus avisos los manda la vigilancia.
+IPAddressDeny=any
+IPAddressAllow=localhost
+# Lee su entorno por systemd, no el archivo.
+InaccessiblePaths=-/etc/hermesfar
 CapabilityBoundingSet=
 AmbientCapabilities=
 MemoryMax=400M

@@ -82,10 +82,10 @@ export const guardarLlave = (usuarioId: number, llave: LlaveNueva, nombre: strin
 // --- Ingreso (usar una llave) -----------------------------------------------------------------------------------
 
 /** Opciones para entrar o reautenticarse. Para reautenticar, solo las llaves de esa persona. */
-export const opcionesIngreso = async (tipo: 'ingreso' | 'reautenticacion', usuarioId: number | null = null) => {
+export const opcionesIngreso = async (tipo: 'ingreso' | 'reautenticacion', usuarioId: number | null = null, ip: string | null = null) => {
 	const propias = usuarioId ? llavesDe(usuarioId).map((l) => ({ id: l.id })) : [];
 	const opciones = await generateAuthenticationOptions({ rpID: rpId, userVerification: 'required', allowCredentials: propias, timeout: VIDA_DESAFIO * 1000 });
-	const desafio = guardarDesafio(tipo, opciones.challenge, VIDA_DESAFIO, usuarioId);
+	const desafio = guardarDesafio(tipo, opciones.challenge, VIDA_DESAFIO, usuarioId, null, ip);
 	return { opciones, desafio };
 };
 

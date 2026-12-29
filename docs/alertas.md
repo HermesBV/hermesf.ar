@@ -27,7 +27,7 @@ registro y como respaldo si Telegram falla. Signal es posible, pero cuesta basta
 | Queda poco disco (menos del 10 % o de 1 GB) | aviso | la vigilancia |
 | Más de 30 ingresos fallidos en una hora (alguien probando contraseñas) | aviso | la vigilancia |
 | La base no pasa la verificación rápida | error | la vigilancia (una vez por día) |
-| Alguien aceptó una invitación, agregó una llave o cambió su contraseña y su código | aviso | el sitio |
+| Alguien aceptó una invitación, agregó una llave o cambió su contraseña y su código | aviso | el sitio (la manda la vigilancia, en menos de 5 minutos: el sitio no sale a internet) |
 
 La misma alerta no se repite durante una hora (`HERMESFAR_ALERTAS_SILENCIO`, en minutos). `HERMESFAR_ALERTAS_NIVEL`
 dice desde qué nivel se avisa: `info` (todo, lo de fábrica), `aviso` o `error`.
@@ -106,9 +106,9 @@ sea la cuenta personal de Hermes, sino una solo para esto.
 HERMESFAR_ALERTAS=telegram,email
 HERMESFAR_SMTP_HOST=smtp.gmail.com
 HERMESFAR_SMTP_PUERTO=587
-HERMESFAR_SMTP_USUARIO=avisos.hermesfar@gmail.com
+HERMESFAR_SMTP_USUARIO=una-cuenta-solo-para-avisos@gmail.com
 HERMESFAR_SMTP_CLAVE=<la contraseña de aplicación>
-HERMESFAR_SMTP_DE=avisos.hermesfar@gmail.com
+HERMESFAR_SMTP_DE=una-cuenta-solo-para-avisos@gmail.com
 HERMESFAR_SMTP_PARA=<el email de Hermes>
 ```
 

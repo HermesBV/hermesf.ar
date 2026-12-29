@@ -44,8 +44,12 @@ const entidades = (s: string): string =>
 		.replace(/&#8221;|&rdquo;/g, '”').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
 		.replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&amp;/g, '&');
 
-const esDelIiep = (url: string): boolean => {
-	try { const u = new URL(url); return u.protocol === 'https:' && u.hostname.replace(/^www\./, '') === HOST && u.pathname.startsWith('/iiep/'); } catch { return false; }
+/** Una dirección del sitio del IIEP: https, el puerto de siempre, el host y la carpeta /iiep/. */
+export const esDelIiep = (url: string): boolean => {
+	try {
+		const u = new URL(url);
+		return u.protocol === 'https:' && u.port === '' && !u.username && !u.password && u.hostname.replace(/^www\./, '') === HOST && u.pathname.startsWith('/iiep/');
+	} catch { return false; }
 };
 
 /** El mes de un informe por su número: el N° 1 es mayo de 2025. */
@@ -143,7 +147,7 @@ export const publicar = async (preparados: Preparado[]): Promise<Publicacion> =>
 	const deHermes = preparados.filter((p) => p.esDeHermes);
 	const archivos: Array<[Preparado, Archivo]> = [];
 	for (const p of deHermes) archivos.push([p, await guardarArchivo(db(), p.pdf, `Informe macroeconómico N ${p.numero}.pdf`)]);
-	const minutos = archivos.map(([, a]) => minutosDeLectura(a));
+	const minutos = await Promise.all(archivos.map(([, a]) => minutosDeLectura(a)));
 	escribirContenido((b) => {
 		const ins = b.prepare(`INSERT INTO obras (slug, tipo, rol, titulo, serie, numero, fecha, lugar, archivo_id, minutos_lectura, fuente)
 			VALUES (?, 'informe', 'colaborador', ?, ?, ?, ?, ?, ?, ?, ?)`);

@@ -285,4 +285,26 @@ export const migraciones: string[] = [
 		vence TEXT NOT NULL
 	) STRICT;
 	`,
+
+	// 5. De dónde vino cada desafío sin cuenta (src/lib/acceso/desafios.ts: cupo por IP).
+	`
+	ALTER TABLE desafios ADD COLUMN ip TEXT;
+	CREATE INDEX desafios_tipo_ip ON desafios(tipo, ip);
+	`,
+
+	// 6. Los avisos del sitio que esperan a la vigilancia (src/lib/alertas.ts): el sitio no sale a internet. Y la red de
+	//    quien pidió cada pase de ERP-H: se canjea desde la misma.
+	`
+	ALTER TABLE pases_erp ADD COLUMN ip TEXT;
+
+	-- La red de cada intento (la IP, o su /64 en IPv6): el límite de intentos cuenta por red.
+	ALTER TABLE accesos ADD COLUMN red TEXT;
+	CREATE INDEX accesos_red ON accesos(red, cuando);
+
+	CREATE TABLE alertas_pendientes (
+		id INTEGER PRIMARY KEY,
+		alerta TEXT NOT NULL,
+		creada TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+	) STRICT;
+	`,
 ];

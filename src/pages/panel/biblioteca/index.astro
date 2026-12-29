@@ -17,7 +17,7 @@ if (Astro.request.method === 'POST') {
 	if (f.get('accion') === 'crear') {
 		const d = validarLibro(f);
 		if (d.ok) {
-			crearLibro(d.valor, u.id, String(f.get('prestado_a') || ''));
+			crearLibro(d.valor, u.id, puede(u, 'verPrestamos') ? String(f.get('prestado_a') || '') : '');
 			return despuesDe(f.get('otro') ? '/panel/biblioteca?otro=1' : '/panel/biblioteca', `Agregado: «${d.valor.titulo}». Ya se ve en el estante.`);
 		}
 		error = d.error;
@@ -43,7 +43,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 		<h2 class="caja__titulo">Cargar un libro</h2>
 		<form method="post" class="formulario">
 			<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="crear">
-			<CamposLibro conPrestamo />
+			<CamposLibro conPrestamo={puede(u, 'verPrestamos')} />
 			<div class="formulario__acciones">
 				<button class="boton" type="submit">Guardar libro</button>
 				<button class="boton boton--secundario" type="submit" name="otro" value="1">Guardar y cargar otro</button>
@@ -68,7 +68,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 						<span class={`lomo-mini ${claseColor({ ...l, prestado: !!l.prestamo }, 'decada')}`} />
 						<span class="renglon__texto">
 							<b><a href={`/panel/biblioteca/${l.id}`}>{l.titulo}</a></b>
-							<small>{[l.autor, l.editorial, l.anio, l.pais].filter(Boolean).join(' · ')}{l.prestamo && ` · prestado${l.prestamo.a_quien ? ` a ${l.prestamo.a_quien}` : ''}`}{borrados && l.borrado_en && ` · borrado el ${fechaCorta(l.borrado_en)}`}</small>
+							<small>{[l.autor, l.editorial, l.anio, l.pais].filter(Boolean).join(' · ')}{l.prestamo && ` · prestado${l.prestamo.a_quien && puede(u, 'verPrestamos') ? ` a ${l.prestamo.a_quien}` : ''}`}{borrados && l.borrado_en && ` · borrado el ${fechaCorta(l.borrado_en)}`}</small>
 						</span>
 						{borrados ? (
 							<form method="post"><input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="restaurar"><input type="hidden" name="id" value={l.id}>

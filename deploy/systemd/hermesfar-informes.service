@@ -18,3 +18,27 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 NoNewPrivileges=true
+# Endurecimiento: sin dispositivos, sin módulos ni ajustes del kernel, solo las llamadas al sistema de un servicio común,
+# y sin poder leer /etc/hermesfar (systemd le pasa el entorno antes de arrancar). Sin las claves que no usa.
+InaccessiblePaths=-/etc/hermesfar
+UnsetEnvironment=HERMESFAR_CLAVE HERMESFAR_ERP_BOT_SECRETO HERMESFAR_ERP_GRUPOS_SECRETO
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=300M
+TasksMax=64

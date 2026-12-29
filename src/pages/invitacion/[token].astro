@@ -16,7 +16,8 @@ let alta: { paso: string; qrSvg: string; secretoLegible: string } | null = null;
 let cuentaNueva: { usuario: string; nombre: string; codigos: string[] } | null = null;
 
 if (Astro.request.method === 'POST') {
-	const f = await Astro.request.formData();
+	const f = await Astro.request.formData().catch(() => null);
+	if (!f) return new Response('El formulario llegó incompleto. Probá de nuevo.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 	nombre = String(f.get('nombre') || '');
 	if (f.get('accion') === 'clave') {
 		const r = await empezarInvitacionConClave(token, f.get('nombre'), f.get('clave'), origen);

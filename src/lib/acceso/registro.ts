@@ -1,5 +1,6 @@
 /** El registro de accesos y el límite de intentos, que se calcula sobre el mismo registro. */
 
+import { claveIp } from '../ritmo.ts';
 import { db } from '../db.ts';
 import type { Origen } from './tipos.ts';
 
@@ -19,14 +20,15 @@ export type Registro = {
 };
 
 export const registrar = (r: Registro): void => {
-	db().prepare('INSERT INTO accesos (usuario_id, nombre_intentado, evento, resultado, ip, agente, detalle) VALUES (?, ?, ?, ?, ?, ?, ?)')
-		.run(r.usuarioId ?? null, r.nombreIntentado?.slice(0, 100).toLowerCase() ?? null, r.evento, r.resultado, r.origen.ip.slice(0, 64), r.origen.agente.slice(0, 300), r.detalle?.slice(0, 300) ?? null);
+	db().prepare('INSERT INTO accesos (usuario_id, nombre_intentado, evento, resultado, ip, agente, detalle, red) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+		.run(r.usuarioId ?? null, r.nombreIntentado?.slice(0, 100).toLowerCase() ?? null, r.evento, r.resultado, r.origen.ip.slice(0, 64), r.origen.agente.slice(0, 300), r.detalle?.slice(0, 300) ?? null, claveIp(r.origen.ip));
 };
 
 /**
- * El límite de intentos. Por IP: 5 fallos en 15 minutos frenan 15 minutos; 15 en una hora, una hora. Por nombre de
- * usuario, el doble (10 y 30): así alguien de afuera no le bloquea el respaldo a Hermes con cinco intentos, y adivinar
- * igual queda frenado. Devuelve cuántos segundos falta esperar, o 0.
+ * El límite de intentos, por red (la IP, o su /64 en IPv6): 5 fallos en 15 minutos frenan 15 minutos; 15 en una hora,
+ * una hora. Y por red y usuario, el doble (10 y 30). No hay un freno por usuario solo: desde otras redes nadie puede
+ * dejar a una persona sin entrar desde la suya. Adivinar desde muchas redes no sirve: además de la contraseña hace falta
+ * el código, y el mensaje de error no dice cuál de las dos estaba mal. Devuelve cuántos segundos falta esperar, o 0.
  */
 export const LIMITES = [
 	{ ventana: 15 * 60, fallos: 5 },
@@ -38,11 +40,12 @@ export const segundosFrenado = (origen: Origen, nombre?: string | null): number 
 	let espera = 0;
 	for (const { ventana, fallos: base } of LIMITES) {
 		const desde = new Date(Date.now() - ventana * 1000).toISOString();
-		const consultas: Array<[string, string, number]> = [['ip', origen.ip, base]];
-		if (nombre) consultas.push(['nombre_intentado', nombre.toLowerCase(), base * FACTOR_USUARIO]);
-		for (const [columna, valor, fallos] of consultas) {
-			const filas = db().prepare(`SELECT cuando FROM accesos WHERE ${columna} = ? AND resultado = 'fallo' AND cuando > ? ORDER BY cuando DESC LIMIT ?`)
-				.all(valor, desde, fallos) as Array<{ cuando: string }>;
+		const red = claveIp(origen.ip);
+		const consultas: Array<[string, unknown[], number]> = [['COALESCE(red, ip) = ?', [red], base]];
+		if (nombre) consultas.push(['COALESCE(red, ip) = ? AND nombre_intentado = ?', [red, nombre.toLowerCase()], base * FACTOR_USUARIO]);
+		for (const [donde, valores, fallos] of consultas) {
+			const filas = db().prepare(`SELECT cuando FROM accesos WHERE ${donde} AND resultado = 'fallo' AND cuando > ? ORDER BY cuando DESC LIMIT ?`)
+				.all(...valores, desde, fallos) as Array<{ cuando: string }>;
 			if (filas.length >= fallos) {
 				// Frena hasta que el fallo más viejo de los que cuentan salga de la ventana.
 				const libre = new Date(filas[fallos - 1].cuando).getTime() + ventana * 1000;
@@ -62,7 +65,7 @@ const MAX_EN_CURSO = 2;
 
 /** Ocupa un lugar para un intento de esa IP y ese usuario; devuelve cómo liberarlo, o null si ya hay demasiados. */
 export const ocuparIntento = (origen: Origen, nombre: string): (() => void) | null => {
-	const claves = [`ip:${origen.ip}`, `u:${nombre.toLowerCase()}`];
+	const claves = [`ip:${claveIp(origen.ip)}`, `u:${nombre.toLowerCase()}`];
 	if (claves.some((k) => (enCurso.get(k) || 0) >= MAX_EN_CURSO)) return null;
 	for (const k of claves) enCurso.set(k, (enCurso.get(k) || 0) + 1);
 	return () => {

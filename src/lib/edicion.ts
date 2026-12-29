@@ -4,7 +4,8 @@
  * `escribirContenido`: lo guardado se ve en la próxima visita.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { db, escribirContenido, ahora } from './db.ts';
 import { rutaArchivo, type Archivo } from './media.ts';
 import { slugDe } from './texto.ts';
@@ -183,19 +184,20 @@ const slugLibre = (base: string): string => {
 };
 
 /** Los minutos de lectura de un PDF (pdftotext, a 220 palabras por minuto). Sin pdftotext, null. */
-export const minutosDeLectura = (a: Archivo): number | null => {
+/** pdftotext corre aparte (sin trabar el sitio) y con un tiempo máximo: si no llega, no hay minutos de lectura. */
+export const minutosDeLectura = async (a: Archivo): Promise<number | null> => {
 	if (a.extension !== 'pdf') return null;
 	try {
-		const t = execFileSync('pdftotext', ['-q', rutaArchivo(a), '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 20000 });
+		const { stdout: t } = await promisify(execFile)('pdftotext', ['-q', rutaArchivo(a), '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 5000 });
 		return Math.max(1, Math.round(t.split(/\s+/).filter((p) => /\p{L}/u.test(p)).length / 220));
 	} catch {
 		return null;
 	}
 };
 
-export const crearObra = (d: DatosObra, archivo: Archivo | null): number => {
+export const crearObra = async (d: DatosObra, archivo: Archivo | null): Promise<number> => {
 	// pdftotext puede tardar: se corre antes de abrir la transacción, no adentro.
-	const minutos = archivo ? minutosDeLectura(archivo) : null;
+	const minutos = archivo ? await minutosDeLectura(archivo) : null;
 	return escribirContenido((b) => {
 		const base = d.tipo === 'informe' && d.numero ? `informe-coyuntura-${d.numero}` : slugDe(d.titulo) || 'obra';
 		return Number(b.prepare(`INSERT INTO obras (slug, tipo, titulo, serie, numero, fecha, lugar, resumen_md, archivo_id, minutos_lectura, publicada, rol)
@@ -205,8 +207,8 @@ export const crearObra = (d: DatosObra, archivo: Archivo | null): number => {
 };
 
 /** Edita una obra. El slug (y por lo tanto su dirección pública) no cambia. Con `archivo`, lo reemplaza. */
-export const editarObra = (id: number, d: DatosObra, archivo: Archivo | null): boolean => {
-	const minutos = archivo ? minutosDeLectura(archivo) : null;
+export const editarObra = async (id: number, d: DatosObra, archivo: Archivo | null): Promise<boolean> => {
+	const minutos = archivo ? await minutosDeLectura(archivo) : null;
 	return escribirContenido((b) => {
 		const cambios = b.prepare(`UPDATE obras SET tipo = ?, titulo = ?, serie = ?, numero = ?, fecha = ?, lugar = ?, resumen_md = ?, publicada = ?, rol = ?, actualizada_en = ? WHERE id = ?`)
 			.run(d.tipo, d.titulo, d.serie, d.numero, d.fecha, d.lugar, d.resumen_md, d.publicada ? 1 : 0, d.rol, ahora(), id).changes;

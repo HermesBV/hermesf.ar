@@ -21,6 +21,7 @@ const WEB = `localhost:${PUERTO}`;
 const ERP = `erp.localhost:${PUERTO}`;
 const datos = mkdtempSync(join(tmpdir(), 'hermesfar-erp-'));
 const SECRETO = 'x'.repeat(40);
+const GRUPOS = 'g'.repeat(40);
 let servidor: ChildProcess;
 let erpFalso: Server;
 let novia = { id: 0, usuario: '', cookie: '' };
@@ -65,14 +66,14 @@ beforeAll(async () => {
 	novia = { id: n.id, usuario: n.usuario, cookie: `__Host-hf_sesion=${crearSesion(n.id, desde).id}` };
 	// Un ERP-H falso que responde sus grupos por adentro, solo con el secreto.
 	erpFalso = createServer((req, res) => {
-		const ok = req.url === '/api/interno/grupos' && req.headers['x-erph-proxy'] === SECRETO;
+		const ok = req.url === '/api/interno/grupos' && req.headers['x-erph-grupos'] === GRUPOS;
 		res.writeHead(ok ? 200 : 403, { 'Content-Type': 'application/json' });
 		res.end(JSON.stringify(ok ? { grupos: [{ id: 'casa', name: 'Casa' }, { id: 'fce', name: 'FCE' }] } : { error: 'no' }));
 	}).listen(0, '127.0.0.1');
 	await new Promise((r) => erpFalso.once('listening', r));
 	const puertoErp = (erpFalso.address() as { port: number }).port;
 	servidor = spawn(process.execPath, ['dist/server/entry.mjs'], {
-		env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(PUERTO), HERMESFAR_DATOS: datos, HERMESFAR_ORIGEN: `http://${WEB}`, HERMESFAR_ERP_HOST: ERP, HERMESFAR_DETRAS_DE_PROXY: '1', HERMESFAR_ERP_SECRETO: SECRETO, HERMESFAR_ERP_INTERNO: `http://127.0.0.1:${puertoErp}` },
+		env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(PUERTO), HERMESFAR_DATOS: datos, HERMESFAR_ORIGEN: `http://${WEB}`, HERMESFAR_ERP_HOST: ERP, HERMESFAR_DETRAS_DE_PROXY: '1', HERMESFAR_ERP_BOT_SECRETO: SECRETO, HERMESFAR_ERP_GRUPOS_SECRETO: GRUPOS, HERMESFAR_ERP_INTERNO: `http://127.0.0.1:${puertoErp}` },
 		stdio: 'ignore',
 	});
 	for (let i = 0; i < 50; i++) {
@@ -136,6 +137,17 @@ describe('la puerta de ERP-H', () => {
 		expect((await verificar('/api/mutate', { Cookie: cookie, 'Sec-Fetch-Site': 'same-site' }, 'POST')).estado).toBe(403);
 		expect((await verificar('/api/mutate', { Cookie: cookie, Origin: `http://${WEB}` }, 'POST')).estado).toBe(403);
 		expect((await verificar('/api/mutate', { Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' }, 'POST')).estado).toBe(403);
+	});
+
+	it('el pase se canjea desde la misma red que lo pidió', async () => {
+		const web = await pedir(WEB, '/acceso/erp', { Cookie: hermes.cookie, 'X-Forwarded-For': '198.51.100.10' });
+		const destino = new URL(String(web.cabeceras.location));
+		const otraRed = await pedir(ERP, destino.pathname + destino.search, { 'X-Forwarded-For': '203.0.113.200' });
+		expect(otraRed.cabeceras['set-cookie']).toBeUndefined();
+		const web2 = await pedir(WEB, '/acceso/erp', { Cookie: hermes.cookie, 'X-Forwarded-For': '2001:db8:5:6::1' });
+		const destino2 = new URL(String(web2.cabeceras.location));
+		const mismaRed = await pedir(ERP, destino2.pathname + destino2.search, { 'X-Forwarded-For': '2001:db8:5:6:aaaa::2' });
+		expect(String(mismaRed.cabeceras['set-cookie'])).toMatch(/^__Host-hf_erp=/);
 	});
 
 	it('un pase vencido no sirve', async () => {
@@ -263,22 +275,26 @@ describe('los permisos por casilla (Hermes: su novia carga compras y pendientes 
 		const cuerpo = JSON.stringify({ codigo: codigo.toLowerCase(), chat: 777 });
 		// Por Caddy (con el nombre del sitio o el de ERP-H) no existe, aunque traiga el secreto.
 		for (const host of ['hermesf.ar', ERP]) {
-			const r = await postear('/hf-interno/vincular', { 'X-ERPH-Proxy': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, host);
+			const r = await postear('/hf-interno/vincular', { 'X-ERPH-Bot': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, host);
 			expect([404, 405]).toContain(r.estado);
 		}
-		const ok = await postear('/hf-interno/vincular', { 'X-ERPH-Proxy': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, INTERNO);
+		const ok = await postear('/hf-interno/vincular', { 'X-ERPH-Bot': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, INTERNO);
 		expect(ok.estado).toBe(200);
 		expect(JSON.parse(ok.cuerpo)).toMatchObject({ usuario: novia.usuario, areas: ['compras'], grupos: ['casa'], bot: true });
 		// El código es de un solo uso.
-		expect((await postear('/hf-interno/vincular', { 'X-ERPH-Proxy': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, INTERNO)).estado).toBe(404);
-		const chat = await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Proxy': SECRETO });
+		expect((await postear('/hf-interno/vincular', { 'X-ERPH-Bot': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, INTERNO)).estado).toBe(404);
+		const chat = await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Bot': SECRETO });
 		expect(chat.estado).toBe(200);
 		expect(JSON.parse(chat.cuerpo).usuario).toBe(novia.usuario);
-		expect((await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Proxy': 'y'.repeat(40) })).estado).toBe(403);
-		expect((await pedir(INTERNO, '/hf-interno/chat?id=778', { 'X-ERPH-Proxy': SECRETO })).estado).toBe(404);
+		expect((await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Bot': 'y'.repeat(40) })).estado).toBe(403);
+		expect((await pedir(INTERNO, '/hf-interno/chat?id=778', { 'X-ERPH-Bot': SECRETO })).estado).toBe(404);
+		// Solo chats privados: un grupo (id negativo) no se vincula.
+		const otro = crearCodigoTelegram(novia.id);
+		const grupo = JSON.stringify({ codigo: otro, chat: -100123 });
+		expect((await postear('/hf-interno/vincular', { 'X-ERPH-Bot': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(grupo.length) }, grupo, INTERNO)).estado).toBe(400);
 		// Sin la casilla del bot, el chat deja de valer.
 		guardarPermisos(novia.id, ['usarErp', 'erp.compras'], ['casa']);
-		expect((await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Proxy': SECRETO })).estado).toBe(404);
+		expect((await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Bot': SECRETO })).estado).toBe(404);
 	});
 
 	it('en Seguridad, cada uno vincula su propio chat (si tiene el bot)', async () => {

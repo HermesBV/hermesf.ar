@@ -116,6 +116,13 @@ describe('la vBiblioteca en su subdominio', () => {
 		expect(cuerpo).toContain(`<link rel="canonical" href="http://${PRINCIPAL}/cv"`);
 	});
 
+	it('las redirecciones al subdominio llevan las cabeceras de seguridad', async () => {
+		const r = await pedir(PRINCIPAL, '/vbiblioteca');
+		expect(r.estado).toBe(301);
+		expect(r.cabeceras['x-content-type-options']).toBe('nosniff');
+		expect(r.cabeceras['x-frame-options']).toBe('DENY');
+	});
+
 	it('el inicio del sitio enlaza la vBiblioteca en el subdominio', async () => {
 		const { cuerpo } = await pedir(PRINCIPAL, '/');
 		expect(cuerpo).toContain(`href="http://${VIBLIO}/"`);

@@ -5,7 +5,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { carpetaMedia, prepararCarpetas } from './config.ts';
@@ -48,39 +48,81 @@ export const reconocerTipo = (contenido: Buffer): { tipo: string; extension: str
 
 export const esImagen = (tipo: string): boolean => tipo.startsWith('image/');
 
-/** Guarda un archivo (si ya estaba, devuelve el mismo) y, si es imagen, sus variantes. */
+/** Las imágenes, hasta 40 megapíxeles (una foto de cámara grande): más que eso no se procesa. */
+const MAX_PIXELES = 40_000_000;
+/** Lo que pueden ocupar todos los archivos juntos (HERMESFAR_MEDIA_CUOTA_MB, por omisión 2 GB). */
+export const cuotaMedia = (): number => (Number(process.env.HERMESFAR_MEDIA_CUOTA_MB) || 2048) * 1024 * 1024;
+export const espacioUsado = (b: Base): number => (b.prepare('SELECT COALESCE(SUM(bytes), 0) AS n FROM archivos').get() as { n: number }).n;
+
+/** Un archivo que no se guarda, con un mensaje para la persona (nunca el error interno). */
+export class ArchivoRechazado extends Error {}
+
+/**
+ * Una imagen se guarda re-codificada en su mismo formato, girada como corresponde y sin metadatos: sin EXIF, sin la
+ * ubicación GPS del celular, sin datos de la cámara. Así el original que se publica es tan limpio como las variantes.
+ */
+const limpiarImagen = async (contenido: Buffer, extension: string): Promise<Buffer> => {
+	// Los metadatos se leen sin decodificar la imagen: alcanza para saber su tamaño antes de procesarla.
+	const meta = await sharp(contenido).metadata();
+	if (!meta.width || !meta.height || meta.width * meta.height > MAX_PIXELES) throw new ArchivoRechazado('La imagen es demasiado grande: hasta 40 megapíxeles.');
+	const girada = sharp(contenido, { limitInputPixels: MAX_PIXELES }).rotate();
+	const salida = extension === 'jpg' ? girada.jpeg({ quality: 90, mozjpeg: true })
+		: extension === 'png' ? girada.png()
+			: extension === 'webp' ? girada.webp({ quality: 90 })
+				: girada.avif({ quality: 65 });
+	return salida.toBuffer();
+};
+
+/**
+ * Guarda un archivo (si ya estaba, devuelve el mismo) y, si es imagen, sus variantes. Todo se procesa antes de escribir;
+ * si algo falla, se borra lo que se haya escrito.
+ */
 export const guardarArchivo = async (b: Base, contenido: Buffer, nombre: string, subidoPor: number | null = null): Promise<Archivo> => {
-	if (contenido.length > TAMANO_MAXIMO) throw new Error('El archivo pasa de 40 MB');
+	if (contenido.length > TAMANO_MAXIMO) throw new ArchivoRechazado('El archivo pasa de 40 MB');
 	const reconocido = reconocerTipo(contenido);
-	if (!reconocido) throw new Error('Tipo de archivo no permitido: se aceptan PDF, PPTX, PNG, JPG, WebP y AVIF');
-	const sha256 = createHash('sha256').update(contenido).digest('hex');
-	const existente = leerArchivoPorSha(b, sha256);
-	if (existente) return existente;
-
-	prepararCarpetas();
-	const ruta = join(carpetaMedia, `${sha256}.${reconocido.extension}`);
-	if (!existsSync(ruta)) writeFileSync(ruta, contenido, { mode: 0o640 });
-
-	const variantes: Variante[] = [];
+	if (!reconocido) throw new ArchivoRechazado('Tipo de archivo no permitido: se aceptan PDF, PPTX, PNG, JPG, WebP y AVIF');
+	let datos = contenido;
 	if (esImagen(reconocido.tipo)) {
-		const meta = await sharp(contenido).metadata();
-		for (const ancho of ANCHOS.filter((a) => !meta.width || a <= meta.width * 1.25)) {
-			for (const formato of ['avif', 'webp'] as const) {
-				const archivo = `${sha256}-${ancho}.${formato}`;
-				const destino = join(carpetaMedia, archivo);
-				if (!existsSync(destino)) {
-					await sharp(contenido).rotate().resize({ width: ancho, withoutEnlargement: true })[formato]({ quality: formato === 'avif' ? 55 : 78 }).toFile(destino);
-				}
-				variantes.push({ ancho, formato, archivo });
-			}
+		try {
+			datos = await limpiarImagen(contenido, reconocido.extension);
+		} catch (e) {
+			throw e instanceof ArchivoRechazado ? e : new ArchivoRechazado('La imagen no se pudo leer: puede estar dañada.');
 		}
 	}
+	const sha256 = createHash('sha256').update(datos).digest('hex');
+	const existente = leerArchivoPorSha(b, sha256);
+	if (existente) return existente;
+	if (espacioUsado(b) + datos.length > cuotaMedia()) throw new ArchivoRechazado('No queda lugar para archivos nuevos. Avisale a Hermes.');
 
-	const id = Number(
-		b.prepare('INSERT INTO archivos (sha256, nombre, tipo, bytes, extension, variantes, subido_por) VALUES (?, ?, ?, ?, ?, ?, ?)')
-			.run(sha256, nombre, reconocido.tipo, contenido.length, reconocido.extension, JSON.stringify(variantes), subidoPor).lastInsertRowid,
-	);
-	return { id, sha256, nombre, tipo: reconocido.tipo, bytes: contenido.length, extension: reconocido.extension, variantes };
+	prepararCarpetas();
+	const escritos: string[] = [];
+	const escribir = (destino: string): boolean => { if (existsSync(destino)) return false; escritos.push(destino); return true; };
+	try {
+		const variantes: Variante[] = [];
+		if (esImagen(reconocido.tipo)) {
+			const meta = await sharp(datos, { limitInputPixels: MAX_PIXELES }).metadata();
+			for (const ancho of ANCHOS.filter((a) => !meta.width || a <= meta.width * 1.25)) {
+				for (const formato of ['avif', 'webp'] as const) {
+					const archivo = `${sha256}-${ancho}.${formato}`;
+					const destino = join(carpetaMedia, archivo);
+					if (escribir(destino)) {
+						await sharp(datos, { limitInputPixels: MAX_PIXELES }).resize({ width: ancho, withoutEnlargement: true })[formato]({ quality: formato === 'avif' ? 55 : 78 }).toFile(destino);
+					}
+					variantes.push({ ancho, formato, archivo });
+				}
+			}
+		}
+		const ruta = join(carpetaMedia, `${sha256}.${reconocido.extension}`);
+		if (escribir(ruta)) writeFileSync(ruta, datos, { mode: 0o640 });
+		const id = Number(
+			b.prepare('INSERT INTO archivos (sha256, nombre, tipo, bytes, extension, variantes, subido_por) VALUES (?, ?, ?, ?, ?, ?, ?)')
+				.run(sha256, nombre, reconocido.tipo, datos.length, reconocido.extension, JSON.stringify(variantes), subidoPor).lastInsertRowid,
+		);
+		return { id, sha256, nombre, tipo: reconocido.tipo, bytes: datos.length, extension: reconocido.extension, variantes };
+	} catch (e) {
+		for (const f of escritos) rmSync(f, { force: true });
+		throw e instanceof ArchivoRechazado ? e : new ArchivoRechazado('No se pudo guardar el archivo.');
+	}
 };
 
 type FilaArchivo = Omit<Archivo, 'variantes'> & { variantes: string };

@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { abrirBase, usarBase } from '../src/lib/db.ts';
-import { avisar, textoDe } from '../src/lib/alertas.ts';
+import { avisar, avisarSinEsperar, enviarPendientes, textoDe } from '../src/lib/alertas.ts';
 
 const carpeta = mkdtempSync(join(tmpdir(), 'hermesfar-alertas-'));
 const archivo = join(carpeta, 'alertas.jsonl');
@@ -86,6 +86,20 @@ describe('las alertas', () => {
 		expect(linea).toMatchObject({ prueba: true, asunto: 'Prueba de alertas' });
 		expect(textoDe(linea).startsWith('Prueba · hermesf.ar\nPrueba de alertas')).toBe(true);
 		expect(textoDe({ nivel: 'error', asunto: 'x' }).startsWith('Error · hermesf.ar')).toBe(true);
+	});
+
+	it('con HERMESFAR_ALERTAS_DIFERIDAS, el sitio no manda: deja la alerta para la vigilancia', async () => {
+		Object.assign(process.env, { HERMESFAR_ALERTAS: 'archivo', HERMESFAR_ALERTAS_ARCHIVO: archivo, HERMESFAR_ALERTAS_DIFERIDAS: '1' });
+		try {
+			avisarSinEsperar({ nivel: 'aviso', asunto: 'Alguien aceptó una invitación', clave: `diferida-${Date.now()}` });
+			await new Promise((r) => setTimeout(r, 50));
+			expect(existsSync(archivo)).toBe(false);
+			expect(await enviarPendientes()).toBe(1);
+			expect(readFileSync(archivo, 'utf8')).toContain('Alguien aceptó una invitación');
+			expect(await enviarPendientes()).toBe(0);
+		} finally {
+			delete process.env.HERMESFAR_ALERTAS_DIFERIDAS;
+		}
 	});
 
 	it('sin canal, el script de alertas (y su prueba) sale bien: es lo de fábrica hasta que Hermes elija uno', () => {

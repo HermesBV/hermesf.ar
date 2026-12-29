@@ -10,7 +10,8 @@ if (!puede(u, 'verPrestamos')) return noPermitido();
 let error = '';
 
 if (Astro.request.method === 'POST') {
-	const f = await formularioPanel(Astro, 'editarLibros');
+	// Préstamos es ver y anotar: lo que se hace acá pide la misma casilla que la página.
+	const f = await formularioPanel(Astro, 'verPrestamos');
 	if (f instanceof Response) return f;
 	const prestamo = Number(f.get('prestamo'));
 	if (f.get('accion') === 'guardar') {

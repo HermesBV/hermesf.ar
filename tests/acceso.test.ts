@@ -179,13 +179,18 @@ describe('el respaldo: contraseña, código y recuperación', () => {
 		const r = await ingresarConClave('martin-gomez', 'una frase larga de prueba', otraIp);
 		expect(r.ok).toBe(false);
 		expect(!r.ok && r.error).toMatch(/demasiados intentos/);
-		// Por usuario el umbral es el doble: desde otra IP todavía entra (nadie le bloquea el respaldo con 5 intentos)…
+		// El freno es por red: desde la suya, la persona entra igual.
 		expect((await ingresarConClave('martin-gomez', 'una frase larga de prueba', desde)).ok).toBe(true);
-		// …pero con 10 fallos en total queda frenado desde cualquier IP.
-		const terceras = ['192.0.2.1', '192.0.2.2', '192.0.2.3', '192.0.2.4', '192.0.2.5'];
-		for (const ip of terceras) expect((await ingresarConClave('martin-gomez', 'mal otra vez clave', { ip, agente: 'x' })).ok).toBe(false);
-		const r2 = await ingresarConClave('martin-gomez', 'una frase larga de prueba', { ip: '192.0.2.99', agente: 'x' });
-		expect(!r2.ok && r2.error).toMatch(/demasiados intentos/);
+		// Con fallos desde muchas redes ajenas (un atacante repartido), la persona sigue entrando desde la suya.
+		for (let i = 1; i <= 40; i++) expect((await ingresarConClave('martin-gomez', 'mal otra vez clave', { ip: `192.0.2.${i}`, agente: 'x' })).ok).toBe(false);
+		expect((await ingresarConClave('martin-gomez', 'una frase larga de prueba', desde)).ok).toBe(true);
+	});
+
+	it('en IPv6 cuenta la red /64 entera, no cada dirección', async () => {
+		await cuentaConClave();
+		for (let i = 1; i <= 5; i++) expect((await ingresarConClave('martin-gomez', `mal ${i} clave larga`, { ip: `2001:db8:1:2::${i}`, agente: 'x' })).ok).toBe(false);
+		const r = await ingresarConClave('martin-gomez', 'una frase larga de prueba', { ip: '2001:db8:1:2:ffff::9', agente: 'x' });
+		expect(!r.ok && r.error).toMatch(/demasiados intentos/);
 	});
 
 	it('valida la contraseña', () => {

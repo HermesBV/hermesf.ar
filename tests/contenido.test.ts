@@ -151,14 +151,14 @@ describe('la edición del contenido', () => {
 		expect(mover('cv_entradas', a, 'abajo')).toBe(false);
 	});
 
-	it('las obras validan la fecha y su dirección no cambia al editarlas', () => {
+	it('las obras validan la fecha y su dirección no cambia al editarlas', async () => {
 		expect(validarObra(formulario({ tipo: 'escrito', titulo: 'X', fecha: 'agosto' })).ok).toBe(false);
 		expect(validarObra(formulario({ tipo: 'otro', titulo: 'X', fecha: '2026' })).ok).toBe(false);
 		const d = validarObra(formulario({ tipo: 'informe', titulo: 'Informe nuevo', numero: '17', fecha: '2026-09', publicada: 'si' }));
 		if (!d.ok) throw new Error(d.error);
-		const id = crearObra(d.valor, null);
+		const id = await crearObra(d.valor, null);
 		expect(obraPanel(id)?.slug).toBe('informe-coyuntura-17');
-		expect(editarObra(id, { ...d.valor, titulo: 'Otro título', publicada: false }, null)).toBe(true);
+		expect(await editarObra(id, { ...d.valor, titulo: 'Otro título', publicada: false }, null)).toBe(true);
 		expect(obraPanel(id)?.slug).toBe('informe-coyuntura-17');
 		expect(obra('informe-coyuntura-17')).toBeNull();
 	});

@@ -17,7 +17,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statfsSync } from 'node:fs';
-import { avisar } from '../src/lib/alertas.ts';
+import { avisar, enviarPendientes } from '../src/lib/alertas.ts';
 import { carpetaDatos } from '../src/lib/config.ts';
 import { db } from '../src/lib/db.ts';
 
@@ -40,6 +40,10 @@ const anotar = (clave: string, valor: string): void => {
 };
 
 const avisos: string[] = [];
+
+// 0. Las alertas que dejó el sitio (que no sale a internet): se mandan desde acá.
+const pendientes = await enviarPendientes();
+if (pendientes) avisos.push(`${pendientes} del sitio`);
 
 // 1. ¿Responde el sitio? Una falla suelta puede ser un reinicio: se avisa a la segunda seguida.
 let responde = false;

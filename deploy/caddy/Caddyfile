@@ -2,10 +2,19 @@
 # Va en /etc/caddy/Caddyfile tal cual: no hay nada que borrar. hermesf.ar corre con systemd en 127.0.0.1:4321. Caddy saca
 # y renueva los certificados solo. Lo comentado se activa sacando los # de su bloque (receta §4.5).
 
-# Opcional: un bloque global { email <dirección> } para recibir los avisos de vencimiento de certificados.
+{
+	# La API de administración de Caddy, cerrada: ningún proceso del VPS puede cambiar la configuración en marcha. Por
+	# eso, después de cambiar este archivo: sudo systemctl restart caddy (reload necesita esa API).
+	admin off
+	# Opcional: email <dirección>, para recibir los avisos de vencimiento de certificados.
+}
 
 (hermesfar) {
 	encode zstd gzip
+	# El sitio usa estos métodos; los demás no llegan.
+	@metodos not method GET HEAD POST OPTIONS
+	respond @metodos 405
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	# Los formularios de subida (escritos, imágenes, Excel) admiten hasta 45 MB; el resto, 1 MB.
 	@subidas path /panel/escritos /panel/escritos/* /panel/archivos /panel/contenido /panel/biblioteca/importar
 	request_body @subidas {
@@ -24,6 +33,13 @@
 		output file /var/log/caddy/hermesfar.log {
 			roll_size 20MiB
 			roll_keep 10
+		}
+		# El token de un link de invitación no queda en el registro.
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "^/invitacion/[^/?]+" "/invitacion/-"
+			}
 		}
 	}
 }
@@ -50,10 +66,14 @@ www.hermesf.ar {
 # - /hf-acceso/* (la verificación y la entrada con el pase) lo atiende hermesf.ar, no ERP-H.
 # erp.hermesf.ar {
 # 	encode zstd gzip
+# 	@metodos not method GET HEAD POST OPTIONS
+# 	respond @metodos 405
 # 	route {
 # 		request_header -X-HermesFar-Usuario
 # 		request_header -X-HermesFar-Permisos
 # 		request_header -X-ERPH-Proxy
+# 		request_header -X-ERPH-Bot
+# 		request_header -X-ERPH-Grupos
 # 		handle /hf-acceso/* {
 # 			reverse_proxy 127.0.0.1:4321
 # 		}
@@ -73,6 +93,14 @@ www.hermesf.ar {
 # 		output file /var/log/caddy/erph.log {
 # 			roll_size 10MiB
 # 			roll_keep 5
+# 		}
+# 		format filter {
+# 			wrap json
+# 			fields {
+# 				request>uri query {
+# 					delete pase
+# 				}
+# 			}
 # 		}
 # 	}
 # }

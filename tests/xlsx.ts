@@ -2,7 +2,7 @@
 
 import { crc32, deflateRawSync } from 'node:zlib';
 
-const zip = (archivos: Record<string, string>): Buffer => {
+export const zip = (archivos: Record<string, string>): Buffer => {
 	const locales: Buffer[] = [];
 	const centrales: Buffer[] = [];
 	let desplazamiento = 0;
