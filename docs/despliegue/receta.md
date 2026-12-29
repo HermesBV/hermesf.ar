@@ -164,6 +164,20 @@ navegadores recuerdan un 301, así que conviene no cambiarle el nombre al subdom
 
 **4.9 El respaldo en la nube:** `docs/respaldo-nube.md` (los programas, conectar Drive, la contraseña en Bitwarden).
 
+**4.10 ERP-H en `erp.hermesf.ar`** (cuando se quiera). ERP-H corre en este mismo VPS como el servicio `erph`, y solo
+entra Hermes con su sesión de hermesf.ar: la puerta es de este sitio.
+
+- En erp.hermesf.ar, hermesf.ar atiende solo `/hf-acceso/…`: la entrada con el pase y la verificación que hace Caddy
+  (`forward_auth`) en cada pedido.
+- Entrar: `hermesf.ar/acceso/erp`, o el botón **ERP-H** del panel, que solo ve quien tiene el permiso (el rol admin).
+- Salir de la web corta ERP-H en el acto.
+- La puerta se prende con `HERMESFAR_ERP_HOST=erp.hermesf.ar` en `/etc/hermesfar/env`; el bloque de Caddy viene
+  comentado en el Caddyfile.
+
+**La receta entera, en orden, está en el repo de ERP-H: `DESPLIEGUE.md`.** Cubre la deploy key, el usuario, la mudanza
+única de los datos, el secreto entre Caddy y ERP-H, el DNS (`A erp`), Google Calendar, el bot de Telegram y los
+respaldos. Lo que toca de hermesf.ar es su §8.
+
 **La memoria:** el plan es de 1 GB, y el swap de §4.0 cubre los picos del armado. **Si un armado se queda sin memoria**
 (`instalar-version.sh` corta en `npm ci` o en el build, o `journalctl -k` muestra «Out of memory»), se pasa al plan de
 2 GB desde el panel de Vultr (Settings → Change Plan). Se cambia sin reinstalar: el VPS se reinicia, y el sitio y ERP-H
@@ -373,6 +387,7 @@ privado con una deploy key de solo lectura en el VPS están en `docs/despliegue/
 | Caddy no arranca, o el log dice «permission denied» en `/var/log/caddy/hermesfar.log` | El Caddyfile se validó como root y los logs quedaron de root | `sudo chown -R caddy:caddy /var/log/caddy` y `sudo systemctl restart caddy`; validar siempre con `sudo -u caddy caddy validate …` (§4.5) |
 | `alertar.ts --probar` dice «No hay ningún canal elegido» | `HERMESFAR_ALERTAS` vacío: lo de fábrica hasta que Hermes elija | No es un error. Para elegir uno: `docs/alertas.md` |
 | Llega «Falló hermesfar-nube.service» | El token de Drive, la contraseña del repositorio o Drive lleno | `journalctl -u hermesfar-nube -n 30`; la tabla de `docs/respaldo-nube.md` |
+| erp.hermesf.ar da 404, o te devuelve a la llave en bucle | Falta `HERMESFAR_ERP_HOST`, o el usuario o el secreto no coinciden con los de ERP-H | La receta de ERP-H (`DESPLIEGUE.md`), §8 y §15 |
 | `viblio.hermesf.ar` no abre, o `hermesf.ar/vbiblioteca` redirige a un sitio que no carga | Falta el registro `A` de `viblio`, o el bloque de Caddy, o se puso la variable antes | §4.8, en orden; mientras tanto, un `#` delante de `HERMESFAR_VBIBLIO_HOST` y reiniciar |
 | Caddy no saca el certificado | El dominio no está delegado en Vultr todavía, o los puertos 80 y 443 están cerrados (en `ufw` o en el firewall de Vultr) | `dig +short hermesf.ar`, el panel de Vultr y `journalctl -u caddy -n 50` |
 | ERP-H no abre después de instalar este Caddy | Su contenedor no está corriendo o sigue con su Caddy propio | `sudo docker compose ps` en `/opt/erp-h`; §8.5 |

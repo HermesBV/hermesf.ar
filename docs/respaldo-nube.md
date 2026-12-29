@@ -164,6 +164,9 @@ que están ahí. Lo que borra rclone va a la papelera de Drive, que lo guarda 30
 ## Para ERP-H
 
 El mismo script sirve: otro repositorio, otra contraseña y su propia carpeta de origen, con la misma conexión a Drive.
+**Ya está armado en el repo de ERP-H:** su `deploy/systemd/erph-nube.{service,timer}` y `deploy/nube.env.ejemplo`, y los
+pasos en su `DESPLIEGUE.md`, §12. La vigilancia de hermesf.ar lo mira con `HERMESFAR_NUBE_OTROS`. Lo de abajo explica
+qué hace:
 
 1. `/etc/erp-h/nube/env` (root, `0600`):
    ```

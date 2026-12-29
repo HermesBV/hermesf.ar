@@ -106,6 +106,19 @@ actualiza acá primero.
     siga); sin configurar, un aviso por semana. → `scripts/vigilar.ts`.
 - **El repo pasa a privado más adelante**, cuando Hermes lo diga y después de apagar GitHub Pages (28/12/2026). El VPS
   baja el código con una deploy key de solo lectura, en root. → `docs/despliegue/repo-privado.md`.
+- **ERP-H va en `erp.hermesf.ar`, solo para Hermes con su sesión de la web** (29/12/2026; Hermes: «tendría q ser
+  en erp.hermesf.ar, pero no aparecer en la web principal, solo para mí si inicié sesión en la web»).
+  - **La puerta:** un pase de un solo uso, la cookie propia `__Host-hf_erp` y `forward_auth` en Caddy, con la
+    identidad y un secreto compartido. Entra solo el rol admin.
+  - **Visibilidad:** ningún link público; el botón está en el panel.
+  - **Acceso de emergencia:** por túnel ssh, con la clave y el TOTP de ERP-H.
+  - **Apagada** mientras no esté `HERMESFAR_ERP_HOST`. → `src/lib/acceso/erp.ts`, receta §4.10.
+  - **ERP-H, sin Docker ni Tailscale** (Hermes: «hay q sacarle lo de tailscale q integrarlo como está y ya»): systemd
+    con su usuario `erph`. La receta está en el repo de ERP-H.
+  - **Su bot de Telegram** es otro, aparte del de las alertas. Carga tareas, compras y contactos con un valor por
+    renglón y confirmación.
+- **El README de hermesf.ar va a nombrar las apps que integra (ERP-H, con el link a su repo) recién cuando el repo sea
+  privado** (29/12/2026). Mientras sea público, no.
 - **Lo aprendido al preparar h-vps** (28/12/2026), para que no haya que corregir a mano:
   - el Caddyfile del repo viene listo para copiar (sin bloques de prueba; ERP-H, comentado);
   - los logs de Caddy son del usuario `caddy`, y el Caddyfile se valida como `caddy`, nunca como root;

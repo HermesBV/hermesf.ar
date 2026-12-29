@@ -15,7 +15,7 @@ registro y como respaldo si Telegram falla. Signal es posible, pero cuesta basta
 | Cuándo | Nivel | Quién lo detecta |
 | --- | --- | --- |
 | El sitio no responde (dos veces seguidas), y cuando vuelve | error / aviso | la vigilancia, cada 5 minutos |
-| Cualquier tarea programada termina con error (el sitio, el respaldo, el scraper, la vigilancia) | error | systemd (`hermesfar-alerta@`) |
+| Cualquier tarea programada termina con error (el sitio, el respaldo, el scraper, la vigilancia; también ERP-H y sus respaldos, `erph*`) | error | systemd (`hermesfar-alerta@`) |
 | El respaldo diario falló, o el último tiene más de 36 horas | error | el respaldo y la vigilancia |
 | El respaldo en la nube falló (`docs/respaldo-nube.md`) | error | systemd (`hermesfar-alerta@`) |
 | El respaldo en la nube no sube hace más de 3 días | error | la vigilancia (a lo sumo una vez por día) |
