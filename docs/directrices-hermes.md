@@ -14,8 +14,7 @@ actualiza acá primero.
 - **«Email», nunca «Correo»**, en todo el sitio, público y panel (28/12/2026).
 - **El botón del CV dice «CV»**, no «Ver el CV» (28/12/2026).
 - **Menos texto aclaratorio** (28/12/2026). Lo justo: un título, un dato, un botón. Antes de sumar una explicación,
-  preguntarse si hace falta. No aplica todavía a las pantallas de acceso (ingreso, invitación, seguridad), que se
-  revisan con Hermes más adelante.
+  preguntarse si hace falta. Vale también para las pantallas de acceso desde su revisión del 29/12/2026.
 - **El teléfono no se publica** (22/12/2026).
 
 ## Escritos
@@ -85,8 +84,14 @@ actualiza acá primero.
 
 ## Acceso y despliegue
 
-- **Los accesos** (cómo entra Hermes, las invitaciones) se revisan con él más adelante: no se cambian por ahora
-  (28/12/2026).
+- **El ingreso es primero con contraseña y código de 6 números** (29/12/2026, la revisión de los accesos que había quedado
+  pendiente; Hermes: «no es más fácil un codigo 6 dígitos en mi app de auth? q es lo q ya uso y solo se ingresa con mi
+  huella? hagamos eso de primera opción, no con bluetooth no me gusta»).
+  - **El ingreso:** usuario, contraseña y código, en un solo formulario. La llave de acceso queda abajo, como segunda
+    opción, y ya no aparece sola en el autocompletado del usuario.
+  - **La invitación:** primero la contraseña y el código; la llave, como segunda opción. La cuenta de Hermes se puede
+    armar sin llave.
+  - **El código solo, no:** sería un solo factor. → `src/pages/ingresar.astro`, `src/pages/invitacion/[token].astro`.
 - **El servidor se llama `h-vps`**, que es su nombre en Vultr, y ese es su único atajo de ssh. Nunca «vps» (28/12/2026;
   Hermes: «vps no debiera ser el atajo, tendría q ser solo h-vps q es su nombre»). Los scripts de `deploy/` lo usan por
   omisión. Su IP no va en el repo.

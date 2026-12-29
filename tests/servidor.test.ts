@@ -322,7 +322,7 @@ describe('lo que encontró la revisión de seguridad', () => {
 	});
 
 	it('la IP del registro es la que agrega Caddy (la última de X-Forwarded-For), no la que inventa el visitante', async () => {
-		await pedir('/ingresar', { ...formulario({ accion: 'clave', usuario: 'nadie-xff', clave: 'una clave cualquiera' }), headers: { ...formulario({}).headers, 'X-Forwarded-For': '6.6.6.6, 203.0.113.50' } });
+		await pedir('/ingresar', { ...formulario({ usuario: 'nadie-xff', clave: 'una clave cualquiera', codigo: '123456' }), headers: { ...formulario({}).headers, 'X-Forwarded-For': '6.6.6.6, 203.0.113.50' } });
 		const fila = db().prepare("SELECT ip FROM accesos WHERE nombre_intentado = 'nadie-xff' ORDER BY id DESC").get() as { ip: string };
 		expect(fila.ip).toBe('203.0.113.50');
 	});
@@ -348,11 +348,14 @@ describe('entrar y salir por HTTP, con contraseña y código', () => {
 	it('abre la sesión con una cookie HttpOnly, Secure y SameSite, y salir la borra', async () => {
 		const secreto = nuevoSecretoTotp();
 		const u = crearUsuario({ nombre: 'Martín Prueba', rol: 'editor', invitadoPor: null, idWebauthn: nuevoIdWebauthn(), hashClave: await hashClave('una frase larga de prueba'), totpCifrado: cifrarSecreto(secreto) });
-		const paso1 = await pedir('/ingresar', formulario({ accion: 'clave', usuario: u.usuario, clave: 'una frase larga de prueba' }));
-		const paso = (await paso1.text()).match(/name="paso" value="([^"]+)"/)?.[1];
-		expect(paso).toBeTruthy();
 		const codigo = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secreto), digits: 6, period: 30 }).generate();
-		const r = await pedir('/ingresar', formulario({ accion: 'codigo', paso: paso!, codigo, volver: '/panel/seguridad' }));
+		// Un solo formulario: usuario, contraseña y código (Hermes, 29/12/2026). Con el código mal, no entra y lo dice.
+		const mal = await pedir('/ingresar', formulario({ usuario: u.usuario, clave: 'una frase larga de prueba', codigo: codigo === '000000' ? '111111' : '000000' }));
+		expect(mal.status).toBe(200);
+		expect(await mal.text()).toContain('El código no coincide.');
+		const sinCodigo = await pedir('/ingresar', formulario({ usuario: u.usuario, clave: 'otra clave', codigo }));
+		expect(await sinCodigo.text()).toContain('El usuario o la contraseña no coinciden.');
+		const r = await pedir('/ingresar', formulario({ usuario: u.usuario, clave: 'una frase larga de prueba', codigo, volver: '/panel/seguridad' }));
 		expect(r.status).toBe(303);
 		expect(r.headers.get('location')).toBe('/panel/seguridad');
 		const cookie = r.headers.get('set-cookie') || '';

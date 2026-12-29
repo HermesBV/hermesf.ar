@@ -87,18 +87,16 @@ const queHace = invitacion?.rol === 'admin'
 						<input class="entrada" id="nombre" name="nombre" form="con-clave" value={nombre} autocomplete="name" required maxlength="80">
 						<small>Así te ve Hermes en el panel y en el registro de accesos.</small>
 					</label>
-					<button class="boton boton--grande boton--ancho" type="button" data-crear-llave data-solo-llaves data-token={token}><Icono nombre="huella" />Crear mi llave de acceso</button>
-					<details data-respaldo open={!!error && !!nombre}>
-						<summary>Mi dispositivo no tiene llaves de acceso</summary>
-						<form method="post" id="con-clave" class="acceso__form">
-							<p class="acceso__ayuda">Elegí una contraseña de {CLAVE_MINIMA} caracteres o más (una frase de varias palabras es lo mejor). Después vas a cargar un código en una app del celular.</p>
-							<input type="hidden" name="accion" value="clave">
-							<label class="campo"><span>Contraseña</span>
-								<input class="entrada" name="clave" type="password" autocomplete="new-password" required minlength={CLAVE_MINIMA} maxlength="200">
-							</label>
-							<button class="boton boton--secundario boton--ancho" type="submit">Seguir</button>
-						</form>
-					</details>
+					<form method="post" id="con-clave" class="acceso__form">
+						<p class="acceso__ayuda">Elegí una contraseña de {CLAVE_MINIMA} caracteres o más (una frase de varias palabras es lo mejor). Después vas a cargar un código en tu app de códigos del celular.</p>
+						<input type="hidden" name="accion" value="clave">
+						<label class="campo"><span>Contraseña</span>
+							<input class="entrada" name="clave" type="password" autocomplete="new-password" required minlength={CLAVE_MINIMA} maxlength="200">
+						</label>
+						<button class="boton boton--grande boton--ancho" type="submit">Seguir</button>
+					</form>
+					<div class="acceso__o" data-solo-llaves>o</div>
+					<button class="boton boton--secundario boton--ancho" type="button" data-crear-llave data-solo-llaves data-token={token}><Icono nombre="huella" />Crear una llave de acceso</button>
 					<p class="acceso__pie">Este link es de un solo uso y vence el {fechaCorta(invitacion.vence_en)}. No lo compartas.</p>
 				</>
 			)}
