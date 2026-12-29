@@ -1,5 +1,6 @@
 /** Lo que comparten las páginas y la API de acceso: la cookie, el origen del pedido, los formularios y los permisos. */
 
+import { SOLO_ADMIN, tienePermiso } from './permisos.ts';
 import type { AstroCookies } from 'astro';
 import { enProduccion } from '../config.ts';
 import { igualesSeguro } from './cripto.ts';
@@ -32,20 +33,25 @@ export const tokenValido = (sesion: SesionActiva | null, recibido: FormDataEntry
 
 export const esAdmin = (u: UsuarioActivo | null): boolean => u?.rol === 'admin';
 
-/** Lo que puede hacer cada rol. Se consulta en el servidor, en cada página y cada acción. */
+/**
+ * Lo que se puede hacer, por casilla (src/lib/acceso/permisos.ts). Se consulta en el servidor, en cada página y cada
+ * acción. El admin puede todo; el resto, lo que Hermes le marcó en Personas. Personas y el registro, solo el admin.
+ */
 export const PERMISOS = {
-	verPrestamos: ['admin', 'editor'],
-	editarLibros: ['admin', 'editor'],
-	importarExcel: ['admin'],
-	editarContenido: ['admin'],
-	gestionarPersonas: ['admin'],
-	verRegistro: ['admin'],
-	/** Entrar a ERP-H (erp.hermesf.ar). Hermes: «solo para mí si inicié sesión en la web». */
-	usarErp: ['admin'],
-} as const satisfies Record<string, readonly Rol[]>;
+	verPrestamos: 'Préstamos',
+	editarLibros: 'Biblioteca',
+	importarExcel: 'Importar el Excel',
+	editarContenido: 'Contenido y escritos',
+	gestionarPersonas: 'Personas (solo el admin)',
+	verRegistro: 'El registro de accesos (solo el admin)',
+	/** Entrar a ERP-H (erp.hermesf.ar). */
+	usarErp: 'Entrar a ERP-H',
+	/** Usar el bot de Telegram de ERP-H (y vincular su chat). */
+	'erp.bot': 'Usar el bot de Telegram',
+} as const;
 
 export const puede = (u: UsuarioActivo | null, accion: keyof typeof PERMISOS): boolean =>
-	!!u && (PERMISOS[accion] as readonly Rol[]).includes(u.rol);
+	!!u && (u.rol === 'admin' || (!SOLO_ADMIN.has(accion) && tienePermiso(u.id, accion)));
 
 /** Si hace falta reautenticarse para algo delicado, la dirección a la que mandar; si no, null. */
 export const pideReautenticacion = (ctx: Contexto, volver: string): string | null =>

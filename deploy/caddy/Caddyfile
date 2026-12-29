@@ -44,21 +44,22 @@ www.hermesf.ar {
 
 # ERP-H en erp.hermesf.ar, solo para Hermes con su sesión de la web (receta §4.10 y DESPLIEGUE.md de ERP-H). Antes:
 # el registro A erp en Vultr, HERMESFAR_ERP_HOST en /etc/hermesfar/env y el secreto en /etc/caddy/erph.env.
-# - Todo va en route, para que el orden sea el escrito: primero se borran los encabezados de identidad que traiga el
-#   visitante; después, forward_auth le pregunta a hermesf.ar si hay sesión (si no, hermesf.ar responde la redirección
+# - Todo va en route, para que el orden sea el escrito: primero se borran los encabezados de identidad y de permisos que
+#   traiga el visitante; después, forward_auth le pregunta a hermesf.ar si hay sesión (si no, hermesf.ar responde la redirección
 #   a la llave); recién ahí se agrega la identidad que dio hermesf.ar y el secreto que ERP-H exige con ella.
 # - /hf-acceso/* (la verificación y la entrada con el pase) lo atiende hermesf.ar, no ERP-H.
 # erp.hermesf.ar {
 # 	encode zstd gzip
 # 	route {
 # 		request_header -X-HermesFar-Usuario
+# 		request_header -X-HermesFar-Permisos
 # 		request_header -X-ERPH-Proxy
 # 		handle /hf-acceso/* {
 # 			reverse_proxy 127.0.0.1:4321
 # 		}
 # 		forward_auth 127.0.0.1:4321 {
 # 			uri /hf-acceso/verificar
-# 			copy_headers X-HermesFar-Usuario
+# 			copy_headers X-HermesFar-Usuario X-HermesFar-Permisos
 # 		}
 # 		request_header X-ERPH-Proxy {env.ERPH_PROXY_SECRETO}
 # 		reverse_proxy 127.0.0.1:8765

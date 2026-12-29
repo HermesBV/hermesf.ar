@@ -43,6 +43,13 @@ export const vbiblioOrigen = vbiblioHost ? `${new URL(origenCanonico).protocol}/
 /** El nombre de ERP-H (con el puerto, si lo tiene), en minúsculas; vacío si la puerta está apagada. */
 export const erpHost = (process.env.HERMESFAR_ERP_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
 export const erpOrigen = erpHost ? `${new URL(origenCanonico).protocol}//${erpHost}` : '';
+/**
+ * HERMESFAR_ERP_SECRETO: el mismo secreto que ERP_H_PROXY_SECRET. Con él se hablan por adentro (127.0.0.1) hermesf.ar y
+ * ERP-H: el bot de ERP-H pregunta de quién es un chat, y el panel le pide a ERP-H sus grupos (HERMESFAR_ERP_INTERNO, por
+ * omisión http://127.0.0.1:8765). Sin él (o con menos de 32 caracteres), esas consultas no existen.
+ */
+export const erpSecreto = (() => { const s = (process.env.HERMESFAR_ERP_SECRETO || '').trim(); return s.length >= 32 ? s : ''; })();
+export const erpInterno = (process.env.HERMESFAR_ERP_INTERNO || 'http://127.0.0.1:8765').replace(/\/$/, '');
 
 /** Prepara las carpetas de datos (la base, media/ y sus variantes). */
 export const prepararCarpetas = (): void => {

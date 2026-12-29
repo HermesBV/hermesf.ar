@@ -6,19 +6,24 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { request } from 'node:http';
+import { createServer, request, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { abrirBase, db, usarBase } from '../src/lib/db.ts';
 import { crearSesion } from '../src/lib/acceso/sesiones.ts';
 import { crearUsuario, nuevoIdWebauthn } from '../src/lib/acceso/usuarios.ts';
 import { sha256 } from '../src/lib/acceso/cripto.ts';
+import { guardarPermisos } from '../src/lib/acceso/permisos.ts';
+import { crearCodigoTelegram } from '../src/lib/acceso/erp.ts';
 
 const PUERTO = 4394;
 const WEB = `localhost:${PUERTO}`;
 const ERP = `erp.localhost:${PUERTO}`;
 const datos = mkdtempSync(join(tmpdir(), 'hermesfar-erp-'));
+const SECRETO = 'x'.repeat(40);
 let servidor: ChildProcess;
+let erpFalso: Server;
+let novia = { id: 0, usuario: '', cookie: '' };
 const desde = { ip: '127.0.0.1', agente: 'pruebas' };
 let hermes = { usuario: '', cookie: '', hash: '' };
 let editora = { cookie: '' };
@@ -56,8 +61,18 @@ beforeAll(async () => {
 	const sh = crearSesion(h.id, desde);
 	hermes = { usuario: h.usuario, cookie: `__Host-hf_sesion=${sh.id}`, hash: sha256(sh.id) };
 	editora = { cookie: `__Host-hf_sesion=${crearSesion(l.id, desde).id}` };
+	const n = crearUsuario({ nombre: 'Novia Prueba', rol: 'editor', invitadoPor: h.id, idWebauthn: nuevoIdWebauthn() });
+	novia = { id: n.id, usuario: n.usuario, cookie: `__Host-hf_sesion=${crearSesion(n.id, desde).id}` };
+	// Un ERP-H falso que responde sus grupos por adentro, solo con el secreto.
+	erpFalso = createServer((req, res) => {
+		const ok = req.url === '/api/interno/grupos' && req.headers['x-erph-proxy'] === SECRETO;
+		res.writeHead(ok ? 200 : 403, { 'Content-Type': 'application/json' });
+		res.end(JSON.stringify(ok ? { grupos: [{ id: 'casa', name: 'Casa' }, { id: 'fce', name: 'FCE' }] } : { error: 'no' }));
+	}).listen(0, '127.0.0.1');
+	await new Promise((r) => erpFalso.once('listening', r));
+	const puertoErp = (erpFalso.address() as { port: number }).port;
 	servidor = spawn(process.execPath, ['dist/server/entry.mjs'], {
-		env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(PUERTO), HERMESFAR_DATOS: datos, HERMESFAR_ORIGEN: `http://${WEB}`, HERMESFAR_ERP_HOST: ERP, HERMESFAR_DETRAS_DE_PROXY: '1' },
+		env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(PUERTO), HERMESFAR_DATOS: datos, HERMESFAR_ORIGEN: `http://${WEB}`, HERMESFAR_ERP_HOST: ERP, HERMESFAR_DETRAS_DE_PROXY: '1', HERMESFAR_ERP_SECRETO: SECRETO, HERMESFAR_ERP_INTERNO: `http://127.0.0.1:${puertoErp}` },
 		stdio: 'ignore',
 	});
 	for (let i = 0; i < 50; i++) {
@@ -68,6 +83,7 @@ beforeAll(async () => {
 
 afterAll(() => {
 	servidor?.kill();
+	erpFalso?.close();
 	rmSync(datos, { recursive: true, force: true });
 });
 
@@ -171,5 +187,107 @@ describe('la puerta de ERP-H', () => {
 		const panelEditora = await pedir(WEB, '/panel', { Cookie: editora.cookie });
 		expect(panelEditora.cuerpo).not.toContain(ERP);
 		for (const ruta of ['/', '/cv', '/escritos', '/vbiblioteca']) expect((await pedir(WEB, ruta)).cuerpo).not.toContain('erp.');
+	});
+});
+
+/** Los permisos que la puerta le pasa a ERP-H, decodificados. */
+const permisosDe = (r: Respuesta) => JSON.parse(Buffer.from(String(r.cabeceras['x-hermesfar-permisos']), 'base64url').toString());
+const formulario = (cookie: string, campos: Array<[string, string]>, token: string) => {
+	const cuerpo = new URLSearchParams([['_token', token], ...campos]).toString();
+	return { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': String(Buffer.byteLength(cuerpo)), Origin: `http://${WEB}`, cuerpo };
+};
+const postear = (ruta: string, cabeceras: Record<string, string>, cuerpo: string, host = WEB): Promise<Respuesta> =>
+	new Promise((resolver, rechazar) => {
+		const r = request({ host: '127.0.0.1', port: PUERTO, path: ruta, method: 'POST', headers: { Host: host, ...cabeceras } }, (res) => {
+			let texto = '';
+			res.setEncoding('utf8');
+			res.on('data', (c) => { texto += c; });
+			res.on('end', () => resolver({ estado: res.statusCode || 0, cabeceras: res.headers, cuerpo: texto }));
+		});
+		r.on('error', rechazar);
+		r.end(cuerpo);
+	});
+const tokenDe = (cookie: string) => {
+	const hash = sha256(cookie.split('=')[1]);
+	return (db().prepare('SELECT token_formularios AS t FROM sesiones WHERE hash_id = ?').get(hash) as { t: string }).t;
+};
+const INTERNO = `127.0.0.1:${PUERTO}`;
+
+describe('los permisos por casilla (Hermes: su novia carga compras y pendientes de la casa)', () => {
+	it('sin la casilla «Entrar a ERP-H», la novia no entra; con ella, la puerta le pasa a ERP-H solo lo suyo', async () => {
+		expect((await pedir(WEB, '/acceso/erp', { Cookie: novia.cookie })).estado).toBe(403);
+		guardarPermisos(novia.id, ['usarErp', 'erp.tareas', 'erp.compras', 'erp.bot'], ['casa']);
+		const cookie = await entrar(novia.cookie);
+		const r = await verificar('/api/state', { Cookie: cookie });
+		expect(r.estado).toBe(200);
+		expect(r.cabeceras['x-hermesfar-usuario']).toBe(novia.usuario);
+		expect(permisosDe(r)).toEqual({ usuario: novia.usuario, nombre: 'Novia Prueba', admin: false, areas: ['tareas', 'compras'], grupos: ['casa'], google: false, bot: true });
+		// Hermes tiene todo.
+		const deHermes = permisosDe(await verificar('/api/state', { Cookie: await entrar(hermes.cookie) }));
+		expect(deHermes).toMatchObject({ admin: true, grupos: '*', google: true });
+		// Si le sacan la casilla, deja de entrar en el próximo pedido.
+		guardarPermisos(novia.id, ['erp.tareas'], ['casa']);
+		expect((await verificar('/api/state', { Cookie: cookie })).estado).toBe(401);
+	});
+
+	it('las casillas de la web valen en el servidor; Personas es solo del admin', async () => {
+		guardarPermisos(novia.id, [], []);
+		expect((await pedir(WEB, '/panel/biblioteca', { Cookie: novia.cookie })).estado).toBe(403);
+		expect((await pedir(WEB, '/panel/personas', { Cookie: novia.cookie })).estado).toBe(403);
+		expect((await pedir(WEB, `/panel/personas/${novia.id}`, { Cookie: novia.cookie })).estado).toBe(403);
+		guardarPermisos(novia.id, ['editarLibros', 'gestionarPersonas', 'verRegistro'], []);  // las dos últimas no son casillas
+		expect((await pedir(WEB, '/panel/biblioteca', { Cookie: novia.cookie })).estado).toBe(200);
+		expect((await pedir(WEB, '/panel/personas', { Cookie: novia.cookie })).estado).toBe(403);
+	});
+
+	it('Hermes marca las casillas en el panel, con los grupos que le da ERP-H', async () => {
+		const pagina = await pedir(WEB, `/panel/personas/${novia.id}`, { Cookie: hermes.cookie });
+		expect(pagina.estado).toBe(200);
+		expect(pagina.cuerpo).toContain('value="casa"');
+		expect(pagina.cuerpo).toContain('>Casa<');
+		const f = formulario(hermes.cookie, [['permiso', 'usarErp'], ['permiso', 'erp.compras'], ['permiso', 'erp.tareas'], ['permiso', 'erp.bot'], ['permiso', 'gestionarPersonas'], ['grupo', 'casa']], tokenDe(hermes.cookie));
+		const { cuerpo, ...cab } = f;
+		const r = await postear(`/panel/personas/${novia.id}`, cab, cuerpo);
+		expect(r.estado).toBe(200);
+		expect(r.cuerpo).toContain('Guardado');
+		const filas = (db().prepare('SELECT permiso FROM permisos WHERE usuario_id = ? ORDER BY permiso').all(novia.id) as Array<{ permiso: string }>).map((x) => x.permiso);
+		expect(filas).toEqual(['erp.bot', 'erp.compras', 'erp.tareas', 'usarErp']);
+		expect(db().prepare('SELECT grupo FROM erp_grupos WHERE usuario_id = ?').all(novia.id)).toEqual([{ grupo: 'casa' }]);
+	});
+
+	it('Telegram: el código del panel vincula el chat, y el bot pregunta por adentro qué puede', async () => {
+		guardarPermisos(novia.id, ['usarErp', 'erp.compras', 'erp.bot'], ['casa']);
+		const sinSecreto = await postear('/hf-interno/vincular', { 'Content-Type': 'application/json', 'Content-Length': '2' }, '{}', INTERNO);
+		expect(sinSecreto.estado).toBe(403);
+		const codigo = crearCodigoTelegram(novia.id);
+		const cuerpo = JSON.stringify({ codigo: codigo.toLowerCase(), chat: 777 });
+		// Por Caddy (con el nombre del sitio o el de ERP-H) no existe, aunque traiga el secreto.
+		for (const host of ['hermesf.ar', ERP]) {
+			const r = await postear('/hf-interno/vincular', { 'X-ERPH-Proxy': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, host);
+			expect([404, 405]).toContain(r.estado);
+		}
+		const ok = await postear('/hf-interno/vincular', { 'X-ERPH-Proxy': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, INTERNO);
+		expect(ok.estado).toBe(200);
+		expect(JSON.parse(ok.cuerpo)).toMatchObject({ usuario: novia.usuario, areas: ['compras'], grupos: ['casa'], bot: true });
+		// El código es de un solo uso.
+		expect((await postear('/hf-interno/vincular', { 'X-ERPH-Proxy': SECRETO, 'Content-Type': 'application/json', 'Content-Length': String(cuerpo.length) }, cuerpo, INTERNO)).estado).toBe(404);
+		const chat = await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Proxy': SECRETO });
+		expect(chat.estado).toBe(200);
+		expect(JSON.parse(chat.cuerpo).usuario).toBe(novia.usuario);
+		expect((await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Proxy': 'y'.repeat(40) })).estado).toBe(403);
+		expect((await pedir(INTERNO, '/hf-interno/chat?id=778', { 'X-ERPH-Proxy': SECRETO })).estado).toBe(404);
+		// Sin la casilla del bot, el chat deja de valer.
+		guardarPermisos(novia.id, ['usarErp', 'erp.compras'], ['casa']);
+		expect((await pedir(INTERNO, '/hf-interno/chat?id=777', { 'X-ERPH-Proxy': SECRETO })).estado).toBe(404);
+	});
+
+	it('en Seguridad, cada uno vincula su propio chat (si tiene el bot)', async () => {
+		guardarPermisos(novia.id, ['usarErp', 'erp.compras', 'erp.bot'], ['casa']);
+		expect((await pedir(WEB, '/panel/seguridad', { Cookie: novia.cookie })).cuerpo).toContain('Telegram');
+		const { cuerpo, ...cab } = formulario(novia.cookie, [['accion', 'telegram']], tokenDe(novia.cookie));
+		const r = await postear('/panel/seguridad', cab, cuerpo);
+		expect(r.cuerpo).toMatch(/\/vincular [A-Z2-9]{8}/);
+		guardarPermisos(novia.id, ['usarErp'], ['casa']);
+		expect((await pedir(WEB, '/panel/seguridad', { Cookie: novia.cookie })).cuerpo).not.toContain('Vincular mi chat');
 	});
 });

@@ -7,7 +7,7 @@ export type Evento =
 	| 'ingreso-llave' | 'ingreso-clave' | 'ingreso-codigo' | 'ingreso-recuperacion'
 	| 'reautenticacion' | 'salida' | 'invitacion-creada' | 'invitacion-anulada' | 'invitacion-usada' | 'invitacion-invalida'
 	| 'cuenta-creada' | 'cuenta-desactivada' | 'llave-agregada' | 'llave-borrada' | 'llave-renombrada' | 'respaldo-configurado'
-	| 'codigos-generados' | 'sesiones-cerradas';
+	| 'codigos-generados' | 'sesiones-cerradas' | 'permisos-cambiados' | 'telegram-vinculado';
 
 export type Registro = {
 	evento: Evento;

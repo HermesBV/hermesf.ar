@@ -14,9 +14,11 @@
  * La sesión de la web nunca sale de hermesf.ar. Salir de la web (o que venza) borra las sesiones de ERP en cascada.
  */
 
-import { enProduccion, erpOrigen, origenCanonico } from '../config.ts';
+import { randomInt } from 'node:crypto';
+import { enProduccion, erpInterno, erpOrigen, erpSecreto, origenCanonico } from '../config.ts';
 import { ahora, db } from '../db.ts';
-import { sha256, tokenAleatorio } from './cripto.ts';
+import { igualesSeguro, sha256, tokenAleatorio } from './cripto.ts';
+import { encabezadoPermisos, permisosErp, type PermisosErp } from './permisos.ts';
 import { sesionPorHash } from './sesiones.ts';
 import type { UsuarioActivo } from './tipos.ts';
 import { puede } from './web.ts';
@@ -25,6 +27,8 @@ export const COOKIE_ERP = enProduccion ? '__Host-hf_erp' : 'hf_erp';
 export const PASE_VALE = 60;
 /** El encabezado con el usuario que Caddy copia de la respuesta de /hf-acceso/verificar y le pasa a ERP-H. */
 export const ENCABEZADO_USUARIO = 'X-HermesFar-Usuario';
+/** Y el de sus permisos en ERP-H (src/lib/acceso/permisos.ts), en base64url. ERP-H los cree solo junto con el secreto. */
+export const ENCABEZADO_PERMISOS = 'X-HermesFar-Permisos';
 
 /** Crea un pase de un solo uso para la sesión de la web. Devuelve el pase en claro (la base guarda su hash). */
 export const crearPase = (sesionHash: string, usuarioId: number): string => {
@@ -120,7 +124,7 @@ export const atenderPuertaErp = (request: Request, url: URL): Response => {
 		if (!['GET', 'HEAD', 'OPTIONS'].includes(metodo) && !mismoOrigenErp(request.headers)) {
 			return new Response('Pedido rechazado: no viene de ERP-H.', { status: 403, headers: SIN_CACHE });
 		}
-		return new Response(null, { status: 200, headers: { ...SIN_CACHE, [ENCABEZADO_USUARIO]: usuario.usuario } });
+		return new Response(null, { status: 200, headers: { ...SIN_CACHE, [ENCABEZADO_USUARIO]: usuario.usuario, [ENCABEZADO_PERMISOS]: encabezadoPermisos(permisosErp(usuario)) } });
 	}
 
 	if (url.pathname === '/hf-acceso/entrar') {
@@ -132,4 +136,84 @@ export const atenderPuertaErp = (request: Request, url: URL): Response => {
 	}
 
 	return new Response('No existe.', { status: 404, headers: SIN_CACHE });
+};
+
+// --- Telegram: el chat de cada persona -----------------------------------------------------------------------------
+
+const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const VINCULO_VALE = 10 * 60;
+
+/** Un código para vincular el chat de Telegram de alguien con el bot de ERP-H: 8 letras, un solo uso, 10 minutos. */
+export const crearCodigoTelegram = (usuarioId: number): string => {
+	let codigo = '';
+	for (let i = 0; i < 8; i++) codigo += ALFABETO[randomInt(ALFABETO.length)];
+	db().prepare('DELETE FROM vinculos_telegram WHERE vence < ? OR usuario_id = ?').run(ahora(), usuarioId);
+	db().prepare('INSERT INTO vinculos_telegram (hash, usuario_id, vence) VALUES (?, ?, ?)')
+		.run(sha256(codigo), usuarioId, new Date(Date.now() + VINCULO_VALE * 1000).toISOString());
+	return codigo;
+};
+
+export const desvincularTelegram = (usuarioId: number): void => {
+	db().prepare('UPDATE usuarios SET telegram_chat = NULL WHERE id = ?').run(usuarioId);
+};
+
+export const chatDe = (usuarioId: number): string | null =>
+	(db().prepare('SELECT telegram_chat AS c FROM usuarios WHERE id = ?').get(usuarioId) as { c: string | null } | undefined)?.c ?? null;
+
+type FilaUsuario = { id: number; usuario: string; nombre: string; rol: UsuarioActivo['rol'] };
+
+/** Lo que el bot puede saber de un chat: de quién es y qué puede. Solo si la persona sigue activa y tiene el bot. */
+const paraElBot = (u: FilaUsuario | undefined): PermisosErp | null => {
+	if (!u) return null;
+	const usuario: UsuarioActivo = { id: u.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol };
+	if (!puede(usuario, 'usarErp') || !puede(usuario, 'erp.bot')) return null;
+	return permisosErp(usuario);
+};
+
+const json = (cuerpo: unknown, status = 200): Response => Response.json(cuerpo, { status, headers: SIN_CACHE });
+
+/**
+ * Las consultas internas del bot de ERP-H (src/middleware.ts las atiende solo por 127.0.0.1, con el secreto):
+ * - GET /hf-interno/chat?id=…: de quién es ese chat y qué puede, o 404;
+ * - POST /hf-interno/vincular {codigo, chat}: canjea un código del panel y le asigna el chat a esa persona.
+ */
+export const atenderInterno = async (request: Request, url: URL): Promise<Response> => {
+	if (!erpSecreto || !igualesSeguro(request.headers.get('x-erph-proxy') || '', erpSecreto)) return json({ error: 'No.' }, 403);
+	if (url.pathname === '/hf-interno/chat' && request.method === 'GET') {
+		const chat = (url.searchParams.get('id') || '').slice(0, 40);
+		const u = db().prepare('SELECT id, usuario, nombre, rol FROM usuarios WHERE telegram_chat = ? AND activo = 1').get(chat) as FilaUsuario | undefined;
+		const p = paraElBot(u);
+		return p ? json(p) : json({ error: 'Ese chat no está vinculado.' }, 404);
+	}
+	if (url.pathname === '/hf-interno/vincular' && request.method === 'POST') {
+		const datos = (await request.json().catch(() => ({}))) as { codigo?: unknown; chat?: unknown };
+		const codigo = typeof datos.codigo === 'string' ? datos.codigo.trim().toUpperCase().slice(0, 20) : '';
+		const chat = typeof datos.chat === 'string' || typeof datos.chat === 'number' ? String(datos.chat).slice(0, 40) : '';
+		if (!codigo || !/^-?\d+$/.test(chat)) return json({ error: 'Faltan datos.' }, 400);
+		const fila = db().prepare('DELETE FROM vinculos_telegram WHERE hash = ? RETURNING usuario_id, vence').get(sha256(codigo)) as { usuario_id: number; vence: string } | undefined;
+		if (!fila || new Date(fila.vence).getTime() < Date.now()) return json({ error: 'Ese código no sirve.' }, 404);
+		const u = db().prepare('SELECT id, usuario, nombre, rol FROM usuarios WHERE id = ? AND activo = 1').get(fila.usuario_id) as FilaUsuario | undefined;
+		const p = paraElBot(u);
+		if (!u || !p) return json({ error: 'Esa persona no puede usar el bot.' }, 403);
+		db().transaction(() => {
+			// Un chat es de una sola persona: si estaba vinculado a otra, deja de estarlo.
+			db().prepare('UPDATE usuarios SET telegram_chat = NULL WHERE telegram_chat = ?').run(chat);
+			db().prepare('UPDATE usuarios SET telegram_chat = ? WHERE id = ?').run(chat, u.id);
+		})();
+		return json(p);
+	}
+	return json({ error: 'No existe.' }, 404);
+};
+
+/** Los grupos de ERP-H (para las casillas del panel), preguntándole a ERP-H por adentro. null si no se pudo. */
+export const gruposDeErp = async (): Promise<Array<{ id: string; name: string }> | null> => {
+	if (!erpSecreto) return null;
+	try {
+		const r = await fetch(`${erpInterno}/api/interno/grupos`, { headers: { 'X-ERPH-Proxy': erpSecreto }, signal: AbortSignal.timeout(3000) });
+		if (!r.ok) return null;
+		const datos = (await r.json()) as { grupos?: Array<{ id: string; name: string }> };
+		return Array.isArray(datos.grupos) ? datos.grupos.filter((g) => typeof g?.id === 'string' && typeof g?.name === 'string') : null;
+	} catch {
+		return null;
+	}
 };

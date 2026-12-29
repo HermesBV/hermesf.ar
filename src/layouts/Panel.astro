@@ -30,7 +30,7 @@ if (erpOrigen && puede(u, 'usarErp')) SECCIONES.push(['erp', `${erpOrigen}/`, 'E
 	<meta slot="cabeza" name="token-formularios" content={s.tokenFormularios}>
 	<div class="panel">
 		<aside class="panel__lateral">
-			<div class="panel__quien"><span class="marca__sello">{iniciales(u.nombre)}</span><div><b>{u.nombre.split(' ')[0]}</b><small>{u.rol === 'admin' ? 'Administra todo' : 'Edita la biblioteca'}</small></div></div>
+			<div class="panel__quien"><span class="marca__sello">{iniciales(u.nombre)}</span><div><b>{u.nombre.split(' ')[0]}</b><small>{u.rol === 'admin' ? 'Administra todo' : u.usuario}</small></div></div>
 			<nav class="panel__nav" aria-label="Panel">
 				{SECCIONES.map(([clave, href, texto, icono]) => <a href={href} aria-current={clave === seccion ? 'page' : undefined}><Icono nombre={icono} /><span>{texto}</span></a>)}
 			</nav>

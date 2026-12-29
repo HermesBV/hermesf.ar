@@ -64,7 +64,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 				<input type="hidden" name="accion" value="invitar">
 				<label class="campo"><span>Para quién</span><input class="entrada" name="nota" maxlength="200" placeholder="Lucía, para cargar los libros de la mudanza"><small>Una nota para vos; la persona elige su nombre.</small></label>
 				<label class="campo campo--mitad"><span>Puede</span>
-					<select class="entrada" name="rol"><option value="editor">Editar la biblioteca</option><option value="admin">Administrar todo</option></select>
+					<select class="entrada" name="rol"><option value="editor">Con los permisos que le des (de entrada, la biblioteca)</option><option value="admin">Administrar todo</option></select>
 				</label>
 				<label class="campo campo--mitad"><span>El link vence en</span>
 					<select class="entrada" name="vence"><option value="7d">7 días</option><option value="24h">24 horas</option><option value="30d">30 días</option></select>
@@ -86,7 +86,8 @@ const token = Astro.locals.sesion!.tokenFormularios;
 				{personas.filter((p) => p.activo).map((p) => (
 					<li class="renglon">
 						<span class="renglon__icono">{iniciales(p.nombre)}</span>
-						<span class="renglon__texto"><b>{p.nombre}</b><small>{p.rol === 'admin' ? 'Administra todo' : 'Edita la biblioteca'} · {p.usuario} · {p.llaves} {p.llaves === 1 ? 'llave' : 'llaves'}{p.tiene_totp && ' · contraseña y código'}{p.ultimo_ingreso && ` · entró el ${fechaCorta(p.ultimo_ingreso)}`}</small></span>
+						<span class="renglon__texto"><b>{p.nombre}</b><small>{p.rol === 'admin' ? 'Administra todo' : 'Con los permisos que le diste'} · {p.usuario} · {p.llaves} {p.llaves === 1 ? 'llave' : 'llaves'}{p.tiene_totp && ' · contraseña y código'}{p.ultimo_ingreso && ` · entró el ${fechaCorta(p.ultimo_ingreso)}`}</small></span>
+						{p.rol !== 'admin' && <a class="boton boton--secundario boton--chico" href={`/panel/personas/${p.id}`}>Permisos</a>}
 						{p.id !== u.id && (
 							<form method="post">
 								<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="quitar"><input type="hidden" name="id" value={p.id}>

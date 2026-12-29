@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { ahora, db } from '../db.ts';
 import { slugDe } from '../texto.ts';
 import { cerrarTodasLasSesiones } from './sesiones.ts';
+import { DE_FABRICA_EDITOR } from './permisos.ts';
 import type { Resultado, Rol, UsuarioActivo } from './tipos.ts';
 
 export type Usuario = UsuarioActivo & {
@@ -43,6 +44,8 @@ export const crearUsuario = (d: DatosCuenta): UsuarioActivo => {
 	const usuario = usuarioLibre(d.nombre);
 	const id = Number(db().prepare(`INSERT INTO usuarios (usuario, nombre, rol, id_webauthn, hash_clave, totp_cifrado, invitado_por)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`).run(usuario, d.nombre, d.rol, d.idWebauthn, d.hashClave ?? null, d.totpCifrado ?? null, d.invitadoPor).lastInsertRowid);
+	// Quien entra como «editor» arranca con la biblioteca; después Hermes le cambia las casillas en Personas.
+	if (d.rol === 'editor') for (const p of DE_FABRICA_EDITOR) db().prepare('INSERT OR IGNORE INTO permisos (usuario_id, permiso) VALUES (?, ?)').run(id, p);
 	return { id, usuario, nombre: d.nombre, rol: d.rol };
 };
 

@@ -1,0 +1,78 @@
+---
+/**
+ * Los permisos de una persona, por casilla (Hermes, 29/12/2026). Solo el admin; los admins tienen todo y no se editan
+ * acá. Las casillas de ERP-H y sus grupos llegan a ERP-H en cada pedido (la puerta) y al bot (la consulta interna).
+ */
+import Panel from '../../../layouts/Panel.astro';
+import Icono from '../../../components/Icono.astro';
+import { erpHost } from '../../../lib/config.ts';
+import { chatDe, desvincularTelegram, gruposDeErp } from '../../../lib/acceso/erp.ts';
+import { CASILLAS_ERP, CASILLAS_WEB, gruposErpDe, guardarPermisos, permisosDe } from '../../../lib/acceso/permisos.ts';
+import { registrar } from '../../../lib/acceso/registro.ts';
+import { usuarioPorId } from '../../../lib/acceso/usuarios.ts';
+import { noPermitido, origenDe, puede, tokenValido } from '../../../lib/acceso/web.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'gestionarPersonas')) return noPermitido();
+const id = /^\d{1,7}$/.test(Astro.params.id || '') ? Number(Astro.params.id) : 0;
+const persona = id ? usuarioPorId(id) : null;
+if (!persona || !persona.activo) return new Response(null, { status: 404 });
+
+let aviso = '';
+if (Astro.request.method === 'POST' && persona.rol !== 'admin') {
+	const f = await Astro.request.formData();
+	if (!tokenValido(Astro.locals.sesion, f.get('_token'))) return noPermitido();
+	if (f.get('accion') === 'desvincular') {
+		desvincularTelegram(persona.id);
+		aviso = 'Su chat de Telegram quedó desvinculado.';
+	} else {
+		const marcadas = f.getAll('permiso').filter((x): x is string => typeof x === 'string');
+		const grupos = f.get('todos') === 'si' ? '*' as const : f.getAll('grupo').filter((x): x is string => typeof x === 'string');
+		guardarPermisos(persona.id, marcadas, grupos);
+		registrar({ evento: 'permisos-cambiados', resultado: 'ok', origen: origenDe(Astro.locals), usuarioId: u.id, detalle: `${persona.usuario}: ${marcadas.join(', ') || 'nada'}; grupos ${grupos === '*' ? 'todos' : grupos.length}` });
+		aviso = 'Guardado. Vale desde su próximo pedido.';
+	}
+}
+
+const tiene = permisosDe(persona.id);
+const susGrupos = gruposErpDe(persona.id);
+const grupos = erpHost ? await gruposDeErp() : null;
+// Los grupos que tiene marcados y ERP-H ya no tiene (o no se pudieron leer) se muestran igual, para no perderlos al guardar.
+const conocidos = new Set((grupos || []).map((g) => g.id));
+const sueltos = susGrupos === '*' ? [] : susGrupos.filter((g) => !conocidos.has(g));
+const chat = chatDe(persona.id);
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo={persona.nombre} seccion="personas">
+	<a class="enlace-volver" href="/panel/personas"><Icono nombre="atras" />Personas</a>
+	<div class="panel__cabeza"><div><p class="volanta">Permisos</p><h1 class="titulo-pagina">{persona.nombre}</h1></div></div>
+	{aviso && <p class="aviso" role="status">{aviso}</p>}
+	{persona.rol === 'admin' ? (
+		<p class="caja__nota">Administra todo: tiene todos los permisos, en la web, en ERP-H y en el bot.</p>
+	) : (
+		<form method="post" class="formulario">
+			<input type="hidden" name="_token" value={token}>
+			<section class="caja">
+				<h2 class="caja__titulo">En la web</h2>
+				{CASILLAS_WEB.map(([clave, texto]) => <label class="casilla"><input type="checkbox" name="permiso" value={clave} checked={tiene.has(clave)}>{texto}</label>)}
+			</section>
+			<section class="caja">
+				<h2 class="caja__titulo">En ERP-H y su bot</h2>
+				{CASILLAS_ERP.map(([clave, texto]) => <label class="casilla"><input type="checkbox" name="permiso" value={clave} checked={tiene.has(clave)}>{texto}</label>)}
+				<p class="caja__nota">Grupos de ERP-H</p>
+				<label class="casilla"><input type="checkbox" name="todos" value="si" checked={susGrupos === '*'}>Todos los grupos</label>
+				{grupos === null && erpHost && <p class="caja__nota">No pude leer los grupos de ERP-H ahora: quedan los que ya tenía.</p>}
+				{(grupos || []).map((g) => <label class="casilla"><input type="checkbox" name="grupo" value={g.id} checked={susGrupos !== '*' && susGrupos.includes(g.id)}>{g.name}</label>)}
+				{sueltos.map((g) => <label class="casilla"><input type="checkbox" name="grupo" value={g} checked>{g}</label>)}
+			</section>
+			<div class="formulario__acciones"><button class="boton" type="submit">Guardar</button></div>
+		</form>
+	)}
+	{persona.rol !== 'admin' && chat && (
+		<form method="post" class="caja">
+			<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="desvincular">
+			<p class="caja__nota">Tiene un chat de Telegram vinculado con el bot de ERP-H.</p>
+			<button class="boton boton--secundario boton--chico" type="submit">Desvincular</button>
+		</form>
+	)}
+</Panel>

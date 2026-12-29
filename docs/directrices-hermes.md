@@ -122,6 +122,20 @@ actualiza acá primero.
     con su usuario `erph`. La receta está en el repo de ERP-H.
   - **Su bot de Telegram** es otro, aparte del de las alertas. Carga tareas, compras y contactos con un valor por
     renglón y confirmación.
+- **Los permisos de cada persona son casillas, en un solo lugar: Personas, en el panel de Hermes** (29/12/2026; Hermes:
+  «con ckeckbox darles permisos o no a distintas áreas o comandos de telegram. por ejemplo, le voy a armar un usuario a
+  mi novia para q pueda cargar listas de compras o pendientes de la casa, pero no otro tipo de tarjetas»).
+  - **Las casillas:**
+    - en la web: Biblioteca, Préstamos, Importar Excel, Contenido y escritos;
+    - en ERP-H: Entrar, Tareas, Compras, Contactos, Calendario y Mapa, más sus grupos (todos o una lista);
+    - «Sus tarjetas con fecha van a tu Google Calendar», apagada por omisión;
+    - «Usar el bot».
+  - **Los comandos del bot salen de las áreas:** Tareas es /tarea, Compras /compra, Contactos /contacto.
+  - **Personas y el registro son solo del admin,** para que nadie se dé permisos a sí mismo.
+  - **ERP-H los hace cumplir en su servidor,** no solo escondiendo botones.
+  - **Cada persona vincula su chat de Telegram** desde Seguridad, con un código de un solo uso.
+  - → `src/lib/acceso/permisos.ts`, `src/pages/panel/personas/[id].astro`.
+- **Dos bots de Telegram:** el de los avisos (solo Hermes) y el de ERP-H (Hermes y su novia) (29/12/2026).
 - **El README de hermesf.ar va a nombrar las apps que integra (ERP-H, con el link a su repo) recién cuando el repo sea
   privado** (29/12/2026). Mientras sea público, no.
 - **Lo aprendido al preparar h-vps** (28/12/2026), para que no haya que corregir a mano:

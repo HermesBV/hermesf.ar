@@ -9,6 +9,8 @@ import { cerrarOtrasSesiones, sesionesDe } from '../../lib/acceso/sesiones.ts';
 import { usuarioPorId } from '../../lib/acceso/usuarios.ts';
 import { noPermitido, origenDe, pideReautenticacion, puede, tokenValido } from '../../lib/acceso/web.ts';
 import { fechaCorta, fechaHora } from '../../lib/texto.ts';
+import { erpHost } from '../../lib/config.ts';
+import { chatDe, crearCodigoTelegram, desvincularTelegram } from '../../lib/acceso/erp.ts';
 
 const u = Astro.locals.usuario!;
 const s = Astro.locals.sesion!;
@@ -17,6 +19,8 @@ let error = '';
 let aviso = '';
 let altaRespaldo: Reintento | null = null;
 let codigosNuevos: string[] | null = null;
+let codigoTelegram = '';
+const conBot = !!erpHost && puede(u, 'usarErp') && puede(u, 'erp.bot');
 
 if (Astro.request.method === 'POST') {
 	const f = await Astro.request.formData();
@@ -28,6 +32,13 @@ if (Astro.request.method === 'POST') {
 		if (reaut) return Astro.redirect(reaut, 303);
 	}
 	const id = String(f.get('id') || '');
+	if (accion === 'telegram' && conBot) {
+		codigoTelegram = crearCodigoTelegram(u.id);
+		registrar({ evento: 'telegram-vinculado', resultado: 'info', origen, usuarioId: u.id, detalle: 'código pedido' });
+	} else if (accion === 'telegram-salir') {
+		desvincularTelegram(u.id);
+		aviso = 'Tu chat de Telegram quedó desvinculado.';
+	}
 	if (accion === 'renombrar') {
 		const nombre = String(f.get('nombre') || '').trim();
 		if (nombre && renombrarLlave(u.id, id, nombre)) {
@@ -81,7 +92,7 @@ const EVENTOS: Record<Evento, string> = {
 	'invitacion-creada': 'Generó una invitación', 'invitacion-anulada': 'Anuló una invitación', 'invitacion-usada': 'Aceptó una invitación',
 	'invitacion-invalida': 'Link de invitación que no sirve', 'cuenta-creada': 'Alta de cuenta', 'cuenta-desactivada': 'Le quitó el acceso a alguien',
 	'llave-agregada': 'Agregó una llave', 'llave-borrada': 'Borró una llave', 'llave-renombrada': 'Renombró una llave',
-	'respaldo-configurado': 'Configuró el respaldo', 'codigos-generados': 'Generó códigos de recuperación', 'sesiones-cerradas': 'Cerró otras sesiones',
+	'respaldo-configurado': 'Configuró el respaldo', 'codigos-generados': 'Generó códigos de recuperación', 'sesiones-cerradas': 'Cerró otras sesiones', 'permisos-cambiados': 'Cambió los permisos de alguien', 'telegram-vinculado': 'Pidió un código para el bot',
 };
 const RESULTADOS = { ok: 'estado--usada', fallo: 'estado--error', frenado: 'estado--error', info: 'estado--vencida' } as const;
 ---
@@ -100,6 +111,21 @@ const RESULTADOS = { ok: 'estado--usada', fallo: 'estado--error', frenado: 'esta
 	)}
 
 	<div class="dos-columnas">
+		{conBot && (
+			<section class="caja">
+				<h2 class="caja__titulo">Telegram</h2>
+				{codigoTelegram ? (
+					<p class="aviso" role="status">Mandale al bot de ERP-H, en Telegram: <code>/vincular {codigoTelegram}</code> · Vence en 10 minutos y sirve una sola vez.</p>
+				) : (
+					<p class="caja__nota">{chatDe(u.id) ? 'Tu chat está vinculado con el bot de ERP-H.' : 'Tu chat todavía no está vinculado con el bot de ERP-H.'}</p>
+				)}
+				<form method="post" class="formulario__acciones">
+					<input type="hidden" name="_token" value={s.tokenFormularios}>
+					<button class="boton boton--secundario boton--chico" type="submit" name="accion" value="telegram">{chatDe(u.id) ? 'Vincular otro chat' : 'Vincular mi chat'}</button>
+					{chatDe(u.id) && <button class="boton boton--secundario boton--chico" type="submit" name="accion" value="telegram-salir">Desvincular</button>}
+				</form>
+			</section>
+		)}
 		<section class="caja" data-zona-acceso>
 			<h2 class="caja__titulo">Llaves de acceso</h2>
 			<p class="caja__nota">Con dos llaves (el teléfono y la compu) no te quedás afuera si perdés una.</p>

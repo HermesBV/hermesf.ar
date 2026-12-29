@@ -17,7 +17,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { claveDeCache, guardarCache, leerCache } from './lib/cache.ts';
 import { enProduccion, erpHost, origenCanonico, origenes, vbiblioHost } from './lib/config.ts';
-import { atenderPuertaErp } from './lib/acceso/erp.ts';
+import { atenderInterno, atenderPuertaErp } from './lib/acceso/erp.ts';
 import { enlaceVbiblio } from './lib/enlaces.ts';
 import { db } from './lib/db.ts';
 import { podarRegistroSiToca } from './lib/acceso/registro.ts';
@@ -104,6 +104,15 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 	// propias cabeceras de seguridad, sin la sesión de la web (su cookie no viaja a ese subdominio) y sin caché.
 	if (erpHost && host === erpHost) {
 		const r = atenderPuertaErp(request, url);
+		cabecerasSeguridad(r.headers);
+		return r;
+	}
+
+	// Las consultas internas del bot de ERP-H (de quién es un chat; vincular uno): solo por 127.0.0.1, sin Caddy en el
+	// medio (Caddy no atiende ese nombre), y con el secreto compartido. Fuera de eso, /hf-interno no existe.
+	if (url.pathname.startsWith('/hf-interno/')) {
+		const local = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(host);
+		const r = local ? await atenderInterno(request, url) : texto(404, 'No existe.');
 		cabecerasSeguridad(r.headers);
 		return r;
 	}

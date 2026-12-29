@@ -259,4 +259,30 @@ export const migraciones: string[] = [
 	CREATE INDEX sesiones_erp_sesion ON sesiones_erp(sesion_hash);
 	CREATE INDEX pases_erp_sesion ON pases_erp(sesion_hash);
 	`,
+
+	// 4. Los permisos por casilla (src/lib/acceso/permisos.ts), los grupos de ERP-H de cada persona y su chat de
+	//    Telegram. Quien ya era «editor» conserva lo que podía: la biblioteca y los préstamos.
+	`
+	CREATE TABLE permisos (
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		permiso TEXT NOT NULL,
+		PRIMARY KEY (usuario_id, permiso)
+	) STRICT;
+	INSERT INTO permisos (usuario_id, permiso) SELECT id, 'editarLibros' FROM usuarios WHERE rol = 'editor';
+	INSERT INTO permisos (usuario_id, permiso) SELECT id, 'verPrestamos' FROM usuarios WHERE rol = 'editor';
+
+	CREATE TABLE erp_grupos (
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		grupo TEXT NOT NULL,
+		PRIMARY KEY (usuario_id, grupo)
+	) STRICT;
+
+	ALTER TABLE usuarios ADD COLUMN telegram_chat TEXT;
+	CREATE UNIQUE INDEX usuarios_telegram ON usuarios(telegram_chat) WHERE telegram_chat IS NOT NULL;
+	CREATE TABLE vinculos_telegram (
+		hash TEXT PRIMARY KEY,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		vence TEXT NOT NULL
+	) STRICT;
+	`,
 ];
