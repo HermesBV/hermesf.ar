@@ -30,9 +30,9 @@ const VBIBLIOTECA = /^\/vbiblioteca(\/\d+)?$/;
 /** En el subdominio de la vBiblioteca: la portada y un libro. Los archivos de /media/ (las tapas) pasan tal cual. */
 const EN_SUBDOMINIO = /^\/(\d+)?$/;
 const PRIVADAS = /^\/(?:panel(?:\/|$)|api\/privada\/)/;
-/** Las rutas que reciben archivos (escritos, imágenes, foto, Excel): hasta 45 MB. El resto: 256 KB (un texto largo). */
+/** Las rutas que reciben archivos (escritos, imágenes, foto, Excel): hasta 31 MB (30 del archivo y el resto del formulario). El resto: 256 KB. */
 const SUBIDAS = /^\/panel\/(?:escritos(?:\/\d+)?|archivos|contenido|biblioteca\/importar)$/;
-const TOPE_SUBIDAS = 45 * 1024 * 1024;
+const TOPE_SUBIDAS = 31 * 1024 * 1024;
 const TOPE_COMUN = 256 * 1024;
 
 // Lo que la CSP permite: solo recursos propios, sin scripts ni estilos en línea.
@@ -125,7 +125,7 @@ const atender = async (ctx: Parameters<Parameters<typeof defineMiddleware>[0]>[0
 	const metodo = request.method;
 	const escribe = !['GET', 'HEAD', 'OPTIONS'].includes(metodo);
 
-	// 1. El tope de tamaño, antes de leer el cuerpo (el adaptador además corta en 45 MB).
+	// 1. El tope de tamaño, antes de leer el cuerpo (el adaptador además corta en 31 MB).
 	if (escribe) {
 		const largo = request.headers.get('content-length');
 		if (largo === null) return texto(411, 'Falta el largo del pedido.');

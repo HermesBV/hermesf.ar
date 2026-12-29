@@ -335,6 +335,16 @@ describe('lo que encontró la revisión de seguridad', () => {
 		expect(r.status).toBe(413);
 	});
 
+	it('una subida de más de 31 MB (un archivo de más de 30) se rechaza antes de leerla', async () => {
+		const { request } = await import('node:http');
+		const estado = await new Promise<number>((listo, falla) => {
+			const r = request({ host: '127.0.0.1', port: 4399, path: '/panel/escritos', method: 'POST', headers: { 'Content-Length': String(32 * 1024 * 1024), Origin: BASE, 'Content-Type': 'multipart/form-data; boundary=x' } }, (res) => { res.resume(); listo(res.statusCode || 0); });
+			r.on('error', falla);
+			r.write('--x');
+		});
+		expect(estado).toBe(413);
+	});
+
 	it('un % suelto en la ruta no da 500', async () => {
 		for (const ruta of ['/%25', '/%E0%A4%A', '/pages/%ZZ.html']) expect((await pedir(ruta)).status, ruta).toBeLessThan(500);
 	});

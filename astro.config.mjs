@@ -8,7 +8,7 @@ export default defineConfig({
 	output: 'server',
 	// El tope de cuerpo del adaptador (1 GiB de fábrica) baja a lo que admite la subida más grande; el middleware pone
 	// topes más chicos por ruta antes de leer nada.
-	adapter: node({ mode: 'standalone', bodySizeLimit: 45 * 1024 * 1024 }),
+	adapter: node({ mode: 'standalone', bodySizeLimit: 31 * 1024 * 1024 }),
 	site: process.env.HERMESFAR_ORIGEN || 'http://localhost:4321',
 	trailingSlash: 'never',
 	security: {

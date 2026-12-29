@@ -82,6 +82,9 @@ ANTERIOR=""
 if [ -L "$RAIZ/actual" ] && [ -d "$RAIZ/actual" ]; then ANTERIOR="$(readlink -f "$RAIZ/actual")"; fi
 
 decir "1. Respaldo previo"
+# Los respaldos son del usuario del servicio (las versiones viejas del instalador los hacían como root: se corrigen acá,
+# así el respaldo diario los puede leer y rotar).
+if [ -n "$SERVICIO" ] && [ -d "$RESPALDOS" ]; then chown -R "$SERVICIO:$SERVICIO" "$RESPALDOS"; fi
 if [ -n "$ANTERIOR" ] && [ -f "$DATOS/hermesfar.db" ]; then
 	(cd "$ANTERIOR" && como "$SERVICIO" env HERMESFAR_DATOS="$DATOS" node scripts/respaldo.ts "$RESPALDOS")
 else

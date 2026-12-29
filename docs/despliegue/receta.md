@@ -396,7 +396,7 @@ privado con una deploy key de solo lectura en el VPS están en `docs/despliegue/
 | No llegan las alertas | Un canal mal configurado | `node scripts/alertar.ts --probar` (§5.5) dice qué canal falló; `docs/alertas.md` |
 | El scraper avisa «no entiende la página del IIEP» | El IIEP cambió su página | Cargar el informe a mano desde Escritos y avisar para adaptar `src/lib/informes.ts` (con una página guardada nueva en `tests/fixtures/iiep/`) |
 | `npm ci` se queja de scripts de instalación no aprobados | Un npm nuevo que pide aprobar `better-sqlite3` y `sharp` | En la carpeta de la versión, `sudo npm install-scripts approve better-sqlite3 sharp`, o usar el npm que trae Node 24 |
-| Subir un PDF da «El pedido es demasiado grande» | Pasa de 45 MB | Achicarlo (o subir el tope en el middleware y en el Caddyfile, los dos) |
+| Subir un PDF da «El pedido es demasiado grande» o «pasa de 30 MB» | El archivo pasa de 30 MB (lo más pesado de Hermes, un pptx, pesa 21,6 MB) | Achicarlo (o subir el tope en `src/lib/media.ts`, el middleware, `astro.config.mjs` y el Caddyfile, todos juntos) |
 | Un escrito nuevo no muestra los minutos de lectura, o el scraper dice «¿falta pdftotext?» | Falta `pdftotext` | `sudo apt install poppler-utils` |
 | `ssh h-vps` (o `deploy/publicar.sh`) se queda colgado sin pedir nada | El agente de llaves de GNOME espera una ventana que no aparece | `IdentityAgent none` en el bloque `Host h-vps` de `~/.ssh/config` (§2): la frase se pide en la terminal |
 | `fallocate` dice «Text file busy», o `/etc/fstab` tiene dos líneas de `/swapfile` | Se corrió §4.0 con el swap de Vultr ya activo | No hace falta crear nada (`swapon --show`); borrar la línea repetida de `/etc/fstab` con `sudo nano /etc/fstab` |
@@ -405,5 +405,6 @@ privado con una deploy key de solo lectura en el VPS están en `docs/despliegue/
 | Llega «Falló hermesfar-nube.service» | El token de Drive, la contraseña del repositorio o Drive lleno | `journalctl -u hermesfar-nube -n 30`; la tabla de `docs/respaldo-nube.md` |
 | erp.hermesf.ar da 404, o te devuelve a la llave en bucle | Falta `HERMESFAR_ERP_HOST`, o el usuario o el secreto no coinciden con los de ERP-H | La receta de ERP-H (`DESPLIEGUE.md`), §8 y §15 |
 | `viblio.hermesf.ar` no abre, o `hermesf.ar/vbiblioteca` redirige a un sitio que no carga | Falta el registro `A` de `viblio`, o el bloque de Caddy, o se puso la variable antes | §4.8, en orden; mientras tanto, un `#` delante de `HERMESFAR_VBIBLIO_HOST` y reiniciar |
+| `sudo systemctl reload caddy` falla | La API de administración de Caddy está cerrada (`admin off`) | `sudo systemctl restart caddy` |
 | Caddy no saca el certificado | El dominio no está delegado en Vultr todavía, o los puertos 80 y 443 están cerrados (en `ufw` o en el firewall de Vultr) | `dig +short hermesf.ar`, el panel de Vultr y `journalctl -u caddy -n 50` |
 | ERP-H no abre después de instalar este Caddy | Su contenedor no está corriendo o sigue con su Caddy propio | `sudo docker compose ps` en `/opt/erp-h`; §8.5 |
