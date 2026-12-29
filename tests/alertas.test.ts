@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { abrirBase, usarBase } from '../src/lib/db.ts';
-import { avisar } from '../src/lib/alertas.ts';
+import { avisar, textoDe } from '../src/lib/alertas.ts';
 
 const carpeta = mkdtempSync(join(tmpdir(), 'hermesfar-alertas-'));
 const archivo = join(carpeta, 'alertas.jsonl');
@@ -75,6 +75,17 @@ describe('las alertas', () => {
 		expect(await avisar({ nivel: 'error', asunto: 'algo' })).toEqual({ enviadas: [], fallos: [], omitida: 'sin-canales' });
 		process.env.HERMESFAR_ALERTAS = '';
 		expect(await avisar({ nivel: 'error', asunto: 'algo más' })).toEqual({ enviadas: [], fallos: [], omitida: 'sin-canales' });
+	});
+
+	it('la prueba de los canales dice «Prueba», no «Error», y sale aunque el nivel pida solo errores', () => {
+		const env = { ...process.env, HERMESFAR_ALERTAS: 'archivo', HERMESFAR_ALERTAS_ARCHIVO: archivo, HERMESFAR_ALERTAS_NIVEL: 'error' };
+		const r = spawnSync(process.execPath, ['scripts/alertar.ts', '--probar'], { env, encoding: 'utf8' });
+		expect(r.status).toBe(0);
+		expect(r.stdout).toContain('Enviada por: archivo');
+		const linea = JSON.parse(readFileSync(archivo, 'utf8').trim().split('\n').at(-1)!);
+		expect(linea).toMatchObject({ prueba: true, asunto: 'Prueba de alertas' });
+		expect(textoDe(linea).startsWith('Prueba · hermesf.ar\nPrueba de alertas')).toBe(true);
+		expect(textoDe({ nivel: 'error', asunto: 'x' }).startsWith('Error · hermesf.ar')).toBe(true);
 	});
 
 	it('sin canal, el script de alertas (y su prueba) sale bien: es lo de fábrica hasta que Hermes elija uno', () => {

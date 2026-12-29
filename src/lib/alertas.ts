@@ -28,11 +28,17 @@ export type Alerta = {
 	detalle?: string;
 	/** Alertas con la misma clave no se repiten dentro del silencio. Sin clave, se usa el asunto. */
 	clave?: string;
+	/**
+	 * La prueba de los canales (alertar.ts --probar): dice «Prueba», no «Error» (Hermes creyó que algo había fallado), y
+	 * sale aunque HERMESFAR_ALERTAS_NIVEL pida solo errores.
+	 */
+	prueba?: boolean;
 };
 export type Resultado = { enviadas: string[]; fallos: string[]; omitida?: 'nivel' | 'silencio' | 'sin-canales' };
 
 const ORDEN: Record<Nivel, number> = { info: 0, aviso: 1, error: 2 };
 const ETIQUETA: Record<Nivel, string> = { info: 'Novedad', aviso: 'Aviso', error: 'Error' };
+const etiquetaDe = (a: Alerta): string => (a.prueba ? 'Prueba' : ETIQUETA[a.nivel]);
 const ESPERA_MS = 10_000;
 
 const entorno = (nombre: string): string => (process.env[nombre] || '').trim();
@@ -42,7 +48,7 @@ export const canalesConfigurados = (): string[] =>
 
 /** El texto de la alerta, igual en todos los canales. */
 export const textoDe = (a: Alerta): string =>
-	`${ETIQUETA[a.nivel]} · hermesf.ar\n${a.asunto}${a.detalle ? `\n\n${a.detalle}` : ''}\n\n${new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} · ${hostname()}`;
+	`${etiquetaDe(a)} · hermesf.ar\n${a.asunto}${a.detalle ? `\n\n${a.detalle}` : ''}\n\n${new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} · ${hostname()}`;
 
 // --- Los canales ----------------------------------------------------------------------------------------------
 
@@ -65,7 +71,7 @@ const porEmail = async (a: Alerta): Promise<void> => {
 	await transporte.sendMail({
 		from: entorno('HERMESFAR_SMTP_DE') || usuario || `hermesfar@${hostname()}`,
 		to: para,
-		subject: `[hermesf.ar] ${ETIQUETA[a.nivel]}: ${a.asunto}`.slice(0, 200),
+		subject: `[hermesf.ar] ${etiquetaDe(a)}: ${a.asunto}`.slice(0, 200),
 		text: textoDe(a),
 	});
 };
@@ -118,7 +124,7 @@ export const avisar = async (a: Alerta): Promise<Resultado> => {
 		return { enviadas: [], fallos: [], omitida: 'sin-canales' };
 	}
 	const minimo = (entorno('HERMESFAR_ALERTAS_NIVEL') || 'info') as Nivel;
-	if (ORDEN[a.nivel] < (ORDEN[minimo] ?? 0)) return { enviadas: [], fallos: [], omitida: 'nivel' };
+	if (!a.prueba && ORDEN[a.nivel] < (ORDEN[minimo] ?? 0)) return { enviadas: [], fallos: [], omitida: 'nivel' };
 
 	// La misma alerta no se repite dentro del silencio (un servicio que se cae y vuelve no manda cien mensajes).
 	const clave = (a.clave || a.asunto).slice(0, 200);

@@ -89,7 +89,8 @@ cd /opt/hermesfar/actual
 sudo -u hermesfar bash -c 'set -a; . /etc/hermesfar/env; HERMESFAR_DATOS=/var/lib/hermesfar node scripts/alertar.ts --probar'
 ```
 
-Tiene que decir `Enviada por: telegram`, y en el teléfono llega «Error · hermesf.ar — Prueba de alertas». Si dice
+Tiene que decir `Enviada por: telegram`, y en el teléfono llega «Prueba · hermesf.ar — Prueba de alertas»: es solo la
+prueba, no falló nada. Si dice
 `fallaron: telegram`, el token o el id están mal: volver al paso 3.
 
 **Si el token se filtra:** en @BotFather, `/revoke`, elegir el bot, y cargar el token nuevo con el paso 3. El bot
