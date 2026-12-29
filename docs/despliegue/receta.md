@@ -270,7 +270,7 @@ contraseña de sudo de Hermes: nada se publica solo cuando se pushea.
   - generar una invitación y anularla.
 - **Los timers:** `systemctl list-timers 'hermesfar*'` muestra el respaldo, la nube, los informes y la vigilancia.
 - **Logs:** `journalctl -u hermesfar -n 100` (sin errores nuevos) y `/var/log/caddy/hermesfar.log`.
-- **Memoria:** `systemctl status hermesfar` (el tope es 400 MB; lo normal, menos de 150).
+- **Memoria:** `systemctl status hermesfar` (el tope es 600 MB, con margen para una subida de 45 MB; lo normal, menos de 150).
 - **Período de observación:** 30 minutos después de la primera instalación; 5 minutos después de una actualización.
 
 ## 8. Reversión
@@ -396,7 +396,7 @@ privado con una deploy key de solo lectura en el VPS están en `docs/despliegue/
 | No llegan las alertas | Un canal mal configurado | `node scripts/alertar.ts --probar` (§5.5) dice qué canal falló; `docs/alertas.md` |
 | El scraper avisa «no entiende la página del IIEP» | El IIEP cambió su página | Cargar el informe a mano desde Escritos y avisar para adaptar `src/lib/informes.ts` (con una página guardada nueva en `tests/fixtures/iiep/`) |
 | `npm ci` se queja de scripts de instalación no aprobados | Un npm nuevo que pide aprobar `better-sqlite3` y `sharp` | En la carpeta de la versión, `sudo npm install-scripts approve better-sqlite3 sharp`, o usar el npm que trae Node 24 |
-| Subir un PDF da «El pedido es demasiado grande» o «pasa de 30 MB» | El archivo pasa de 30 MB (lo más pesado de Hermes, un pptx, pesa 21,6 MB) | Achicarlo (o subir el tope en `src/lib/media.ts`, el middleware, `astro.config.mjs` y el Caddyfile, todos juntos) |
+| Subir un PDF da «El pedido es demasiado grande» o «pasa de 45 MB» | El archivo pasa de 45 MB | Achicarlo (o subir el tope en `src/lib/media.ts`, el middleware, `astro.config.mjs` y el Caddyfile, todos juntos) |
 | Un escrito nuevo no muestra los minutos de lectura, o el scraper dice «¿falta pdftotext?» | Falta `pdftotext` | `sudo apt install poppler-utils` |
 | `ssh h-vps` (o `deploy/publicar.sh`) se queda colgado sin pedir nada | El agente de llaves de GNOME espera una ventana que no aparece | `IdentityAgent none` en el bloque `Host h-vps` de `~/.ssh/config` (§2): la frase se pide en la terminal |
 | `fallocate` dice «Text file busy», o `/etc/fstab` tiene dos líneas de `/swapfile` | Se corrió §4.0 con el swap de Vultr ya activo | No hace falta crear nada (`swapon --show`); borrar la línea repetida de `/etc/fstab` con `sudo nano /etc/fstab` |

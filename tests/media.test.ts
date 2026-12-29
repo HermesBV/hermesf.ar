@@ -47,9 +47,9 @@ describe('las imágenes subidas', () => {
 });
 
 describe('el espacio y los PDF', () => {
-	it('un archivo de más de 30 MB no se guarda', async () => {
-		const grande = Buffer.concat([Buffer.from('%PDF-1.4 '), Buffer.alloc(30 * 1024 * 1024)]);
-		await expect(guardarArchivo(db(), grande, 'grande.pdf')).rejects.toThrow('El archivo pasa de 30 MB');
+	it('un archivo de más de 45 MB no se guarda', async () => {
+		const grande = Buffer.concat([Buffer.from('%PDF-1.4 '), Buffer.alloc(45 * 1024 * 1024)]);
+		await expect(guardarArchivo(db(), grande, 'grande.pdf')).rejects.toThrow('El archivo pasa de 45 MB');
 	});
 
 	it('no se guarda nada si pasa del cupo de espacio', async () => {

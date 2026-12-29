@@ -8,7 +8,7 @@ import type { Resultado } from './acceso/tipos.ts';
 export const subirArchivo = async (f: FormData, campo: string, usuarioId: number, soloImagenes = false): Promise<Resultado<Archivo> | null> => {
 	const archivo = f.get(campo);
 	if (!(archivo instanceof File) || archivo.size === 0) return null;
-	if (archivo.size > TAMANO_MAXIMO) return { ok: false, error: 'El archivo pasa de 30 MB.' };
+	if (archivo.size > TAMANO_MAXIMO) return { ok: false, error: 'El archivo pasa de 45 MB.' };
 	const contenido = Buffer.from(await archivo.arrayBuffer());
 	const tipo = reconocerTipo(contenido);
 	if (!tipo) return { ok: false, error: 'Tipo de archivo no permitido: se aceptan PDF, PPTX, PNG, JPG, WebP y AVIF.' };

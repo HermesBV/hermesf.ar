@@ -124,7 +124,7 @@ describe('las alertas', () => {
 		Object.assign(process.env, {
 			HERMESFAR_ALERTAS: 'telegram,signal',
 			HERMESFAR_TELEGRAM_API: `http://127.0.0.1:${puertoHttp}`, HERMESFAR_TELEGRAM_TOKEN: '123:ABC', HERMESFAR_TELEGRAM_CHAT: '42',
-			HERMESFAR_SIGNAL_URL: `http://127.0.0.1:${puertoHttp}/`, HERMESFAR_SIGNAL_DE: '+5491100000000', HERMESFAR_SIGNAL_PARA: '+5491111111111',
+			HERMESFAR_SIGNAL_URL: `http://127.0.0.1:${puertoHttp}/`, HERMESFAR_SIGNAL_DE: '+541100000000', HERMESFAR_SIGNAL_PARA: '+541111111111',
 		});
 		const r = await avisar({ nivel: 'aviso', asunto: 'Se publicó el informe N° 21' });
 		expect(r.enviadas.sort()).toEqual(['signal', 'telegram']);
@@ -132,7 +132,7 @@ describe('las alertas', () => {
 		expect(tg.cuerpo).toMatchObject({ chat_id: '42' });
 		expect(tg.cuerpo.text).toContain('Se publicó el informe N° 21');
 		const sg = recibidos.find((x) => x.ruta === '/v2/send')!;
-		expect(sg.cuerpo).toMatchObject({ number: '+5491100000000', recipients: ['+5491111111111'] });
+		expect(sg.cuerpo).toMatchObject({ number: '+541100000000', recipients: ['+541111111111'] });
 	});
 
 	it('el email sale por SMTP con el asunto marcado', async () => {

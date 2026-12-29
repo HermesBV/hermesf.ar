@@ -47,7 +47,8 @@ IPAddressAllow=localhost
 InaccessiblePaths=-/etc/hermesfar
 CapabilityBoundingSet=
 AmbientCapabilities=
-MemoryMax=400M
+# Con margen para una subida de 45 MB (el cuerpo, el formulario y el archivo, y pdftotext, que cuenta acá).
+MemoryMax=600M
 TasksMax=200
 
 [Install]

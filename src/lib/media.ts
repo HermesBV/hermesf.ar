@@ -38,7 +38,7 @@ const FIRMAS: Array<{ tipo: string; extension: string; es: (b: Buffer) => boolea
 	},
 ];
 
-export const TAMANO_MAXIMO = 30 * 1024 * 1024;
+export const TAMANO_MAXIMO = 45 * 1024 * 1024;
 const ANCHOS = [320, 640, 1280];
 
 export const reconocerTipo = (contenido: Buffer): { tipo: string; extension: string } | null => {
@@ -78,7 +78,7 @@ const limpiarImagen = async (contenido: Buffer, extension: string): Promise<Buff
  * si algo falla, se borra lo que se haya escrito.
  */
 export const guardarArchivo = async (b: Base, contenido: Buffer, nombre: string, subidoPor: number | null = null): Promise<Archivo> => {
-	if (contenido.length > TAMANO_MAXIMO) throw new ArchivoRechazado('El archivo pasa de 30 MB');
+	if (contenido.length > TAMANO_MAXIMO) throw new ArchivoRechazado('El archivo pasa de 45 MB');
 	const reconocido = reconocerTipo(contenido);
 	if (!reconocido) throw new ArchivoRechazado('Tipo de archivo no permitido: se aceptan PDF, PPTX, PNG, JPG, WebP y AVIF');
 	let datos = contenido;
