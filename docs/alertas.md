@@ -46,21 +46,54 @@ Dice por qué canales salió la prueba y cuáles fallaron. No hace falta reinici
 arrancar, y el sitio lo lee al reiniciarse (`sudo systemctl restart hermesfar`, para las alertas de invitaciones y
 llaves).
 
-### Telegram
+### Telegram (el que eligió Hermes)
 
-1. En Telegram, hablarle a **@BotFather**, mandarle `/newbot` y elegir un nombre (por ejemplo, «hermesf.ar avisos»).
-   Devuelve el **token**, algo como `123456789:AAE…`.
-2. Abrir el chat con el bot nuevo y mandarle cualquier mensaje (si no, el bot no le puede escribir a Hermes).
-3. Para saber el **id del chat**, desde la PC: `curl -s https://api.telegram.org/bot<TOKEN>/getUpdates` y buscar
-   `"chat":{"id":…}`.
-4. En `/etc/hermesfar/env`:
-   ```
-   HERMESFAR_ALERTAS=telegram
-   HERMESFAR_TELEGRAM_TOKEN=123456789:AAE…
-   HERMESFAR_TELEGRAM_CHAT=<el id>
-   ```
+Hermes eligió Telegram el 29/12/2026. Son cuatro pasos: dos en el teléfono, dos en el VPS. Unos 10 minutos.
 
-El token permite mandar mensajes como el bot: no va a ningún otro lado. Si se filtra, en @BotFather, `/revoke`.
+**1. Crear el bot** (en el teléfono, en Telegram):
+
+1. Buscar **@BotFather**, el que tiene la tilde azul de verificado, y abrir el chat.
+2. Mandarle `/newbot`.
+3. Le pide un nombre, que es lo que se ve arriba del chat: por ejemplo, `hermesf.ar avisos`.
+4. Le pide un usuario, que tiene que terminar en `bot`: por ejemplo, `hermesfar_avisos_bot`. Si está tomado, otro.
+5. Contesta con el **token**, una línea como `123456789:AAEh…`. Es la llave del bot: no mandarla a nadie, no
+   guardarla en un chat. Va solo al VPS (paso 3) y, si se quiere, a Bitwarden.
+
+**2. Hablarle al bot una vez.** En el mismo mensaje de @BotFather hay un link `t.me/hermesfar_avisos_bot`: abrirlo y
+tocar **Iniciar** (o mandarle `hola`). Sin esto, el bot no le puede escribir a Hermes.
+
+**3. Cargarlo en el VPS** (`ssh h-vps`). Los comandos piden el token sin mostrarlo y sin dejarlo en el historial:
+
+```
+read -rsp 'Token del bot: ' TOKEN; echo
+curl -s "https://api.telegram.org/bot$TOKEN/getUpdates" | grep -o '"chat":{"id":-\?[0-9]*' | head -n 1
+```
+
+La segunda línea muestra algo como `"chat":{"id":987654321`: ese número es el **id del chat**. Si no muestra nada,
+falta el paso 2 (mandarle un mensaje al bot) y volver a correrla.
+
+```
+read -rp 'Id del chat: ' CHAT
+sudo sed -i "s|^HERMESFAR_ALERTAS=.*|HERMESFAR_ALERTAS=telegram|; s|^HERMESFAR_TELEGRAM_TOKEN=.*|HERMESFAR_TELEGRAM_TOKEN=$TOKEN|; s|^HERMESFAR_TELEGRAM_CHAT=.*|HERMESFAR_TELEGRAM_CHAT=$CHAT|" /etc/hermesfar/env
+unset TOKEN CHAT
+sudo grep -E '^HERMESFAR_(ALERTAS|TELEGRAM_CHAT)=' /etc/hermesfar/env      # telegram y el número
+sudo systemctl restart hermesfar
+```
+
+El reinicio es para las alertas que manda el sitio (invitaciones, llaves); los timers leen el archivo cada vez.
+
+**4. Probar:**
+
+```
+cd /opt/hermesfar/actual
+sudo -u hermesfar bash -c 'set -a; . /etc/hermesfar/env; HERMESFAR_DATOS=/var/lib/hermesfar node scripts/alertar.ts --probar'
+```
+
+Tiene que decir `Enviada por: telegram`, y en el teléfono llega «Error · hermesf.ar — Prueba de alertas». Si dice
+`fallaron: telegram`, el token o el id están mal: volver al paso 3.
+
+**Si el token se filtra:** en @BotFather, `/revoke`, elegir el bot, y cargar el token nuevo con el paso 3. El bot
+solo manda mensajes: si alguien más le escribe, no pasa nada.
 
 ### Email
 

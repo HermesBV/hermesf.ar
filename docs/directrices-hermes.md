@@ -50,6 +50,7 @@ actualiza acá primero.
   - además, el disco, las ráfagas de ingresos fallidos y los cambios de acceso.
 - **Se configura por variables de entorno, con un canal o varios.** Las claves (SMTP, el token del bot) nunca van al
   repo. → `src/lib/alertas.ts`, `docs/alertas.md`.
+- **El canal es Telegram** (29/12/2026, lo eligió Hermes). El paso a paso para cargarlo: `docs/alertas.md`.
 - **Sin canal no hay error** (28/12/2026): `HERMESFAR_ALERTAS` queda vacía hasta que Hermes elija uno, y mientras
   tanto las alertas quedan en el registro. Ni el sitio, ni los timers, ni `alertar.ts --probar` fallan por eso.
 
