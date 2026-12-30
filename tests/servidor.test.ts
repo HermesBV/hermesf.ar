@@ -387,7 +387,7 @@ describe('los cambios que pidió Hermes', () => {
 	});
 });
 
-describe('lo que encontró la revisión de seguridad', () => {
+describe('más protecciones del servidor', () => {
 	it('agregar una llave pide haber confirmado la identidad hace poco', async () => {
 		db().prepare("UPDATE sesiones SET reautenticada_en = '2000-01-01T00:00:00.000Z'").run();
 		const r = await pedir('/api/privada/llaves', { method: 'POST', body: '{}', headers: { Origin: BASE, 'Content-Type': 'application/json', 'X-Token': admin.token }, como: admin });
