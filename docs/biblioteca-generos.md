@@ -36,11 +36,20 @@ El panel ofrece solo estos valores; para sumar uno, se agrega acá y en `src/lib
 
 ## Cómo se cargó
 
-La primera carga se hizo el 30/12/2026, libro por libro, con una búsqueda en la web. Cada libro quedó con:
+La primera carga se hizo el 30/12/2026, libro por libro, con una fuente para cada libro:
 
-- la fuente (una URL);
-- la confianza: alta, media o baja.
+- **los libros 1 a 221:** una búsqueda en la web (la editorial, librerías, Google Books, Wikipedia, bibliotecas);
+- **del 222 en adelante:** la ficha de Open Library, porque se terminó el cupo de búsquedas y Google Books dejó de
+  contestar. Se consultó a una por segundo.
 
-Los libros de confianza baja o ambiguos se dejaron sin género. Están en la lista de
-`docs/biblioteca-generos-pendientes.md`, para que Hermes los decida. Los datos llegan a producción con la migración del
-legado (`docs/despliegue/receta.md`). Después de esa carga, el género se edita desde el panel.
+Cada libro quedó con la fuente (una URL) y la confianza: **alta**, **media** o **baja**.
+
+| Confianza | Libros | Qué quiere decir | Qué se hizo |
+|---|---|---|---|
+| Alta | 270 | La fuente es la del libro y dice qué es | Se carga |
+| Media | 126 | La fuente es la del libro, pero el encaje en la lista se puede discutir | Se carga |
+| Baja | 157 | No se encontró el libro, la fuente es de otro, o no se sabe qué es | Queda sin género (NULL) |
+
+Los de confianza media y baja están en `docs/biblioteca-generos-pendientes.md`. Los de baja traen una propuesta, que es
+solo una pista. Hermes los decide desde el panel. Los datos (`legado/bds/generos.csv`) llegan a producción con la
+migración del legado (`docs/despliegue/receta.md`). Después de esa carga, el género se edita solo desde el panel.
