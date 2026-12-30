@@ -49,10 +49,10 @@ const token = Astro.locals.sesion!.tokenFormularios;
 	{puede(u, 'editarLibros') && (
 		<div class="dos-columnas">
 			<section class="caja">
-				<div class="caja__cabeza"><h2 class="caja__titulo">Cargar un libro</h2>{puede(u, 'importarExcel') && <a class="enlace-flecha" href="/panel/biblioteca/importar">Importar el Excel</a>}</div>
+				<div class="caja__cabeza"><h2 class="caja__titulo">Cargar un libro</h2></div>
 				<form method="post" action="/panel/biblioteca" class="formulario">
 					<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="crear">
-					<CamposLibro conPrestamo />
+					<CamposLibro conPrestamo={puede(u, 'verPrestamos')} />
 					<div class="formulario__acciones">
 						<button class="boton" type="submit">Guardar libro</button>
 						<button class="boton boton--secundario" type="submit" name="otro" value="1">Guardar y cargar otro</button>

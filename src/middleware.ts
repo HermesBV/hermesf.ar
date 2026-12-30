@@ -30,8 +30,8 @@ const VBIBLIOTECA = /^\/vbiblioteca(\/\d+)?$/;
 /** En el subdominio de la vBiblioteca: la portada y un libro. Los archivos de /media/ (las tapas) pasan tal cual. */
 const EN_SUBDOMINIO = /^\/(\d+)?$/;
 const PRIVADAS = /^\/(?:panel(?:\/|$)|api\/privada\/)/;
-/** Las rutas que reciben archivos (escritos, imágenes, foto, Excel): hasta 46 MB (45 del archivo y el resto del formulario). El resto: 256 KB. */
-const SUBIDAS = /^\/panel\/(?:escritos(?:\/\d+)?|archivos|contenido|biblioteca\/importar)$/;
+/** Las rutas que reciben archivos (escritos, imágenes, foto): hasta 46 MB (45 del archivo y el resto del formulario). El resto: 256 KB. */
+const SUBIDAS = /^\/panel\/(?:escritos(?:\/\d+)?|archivos|contenido)$/;
 const TOPE_SUBIDAS = 46 * 1024 * 1024;
 const TOPE_COMUN = 256 * 1024;
 

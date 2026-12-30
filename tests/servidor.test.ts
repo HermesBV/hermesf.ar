@@ -41,9 +41,11 @@ beforeAll(async () => {
 	if (!existsSync('dist/server/entry.mjs')) throw new Error('Falta compilar: npm run build');
 	usarBase(abrirBase());
 	const b = db();
-	b.exec("DELETE FROM sesiones; DELETE FROM prestamos; DELETE FROM libros; DELETE FROM invitaciones; DELETE FROM llaves; DELETE FROM usuarios;");
-	const libro = b.prepare("INSERT INTO libros (titulo, autor, editorial, anio, pais) VALUES ('Rayuela', 'Cortázar, J.', 'Sudamericana', 1963, 'Argentina')").run().lastInsertRowid;
-	b.prepare("INSERT INTO prestamos (libro_id, a_quien, desde) VALUES (?, 'NombreSecretoDePrueba', '2026-11-01')").run(libro);
+	b.exec("DELETE FROM sesiones; DELETE FROM prestamos; DELETE FROM prestatarios; DELETE FROM libros; DELETE FROM invitaciones; DELETE FROM llaves; DELETE FROM usuarios;");
+	const libro = b.prepare("INSERT INTO libros (titulo, autor, editorial, anio, pais, genero, subgenero) VALUES ('Rayuela', 'Cortázar, J.', 'Sudamericana', 1963, 'Argentina', 'Literatura', 'Novela')").run().lastInsertRowid;
+	b.prepare("INSERT INTO libros (titulo, autor, editorial, anio, pais, genero, subgenero) VALUES ('El capital', 'Marx, K.', 'Siglo XXI', 2016, 'Argentina', 'Economía', 'Economía política')").run();
+	const persona = b.prepare("INSERT INTO prestatarios (nombre) VALUES ('NombreSecretoDePrueba')").run().lastInsertRowid;
+	b.prepare("INSERT INTO prestamos (libro_id, prestatario_id, desde) VALUES (?, ?, '2026-11-01')").run(libro, persona);
 	b.prepare("INSERT OR IGNORE INTO redirecciones (desde, hacia) VALUES ('/pages/cv.html', '/cv')").run();
 	const h = crearUsuario({ nombre: 'Hermes Prueba', rol: 'admin', invitadoPor: null, idWebauthn: nuevoIdWebauthn() });
 	const l = crearUsuario({ nombre: 'Lucía Prueba', rol: 'editor', invitadoPor: h.id, idWebauthn: nuevoIdWebauthn() });
@@ -192,18 +194,16 @@ describe('la biblioteca del panel, por rol', () => {
 		expect(html).toContain('Los condenados de la tierra');
 	});
 
-	it('un editor ve a quién se prestó, pero no puede importar el Excel', async () => {
+	it('un editor ve a quién se prestó; la importación del Excel ya no existe', async () => {
 		expect(await (await pedir('/panel/prestamos', { como: editor })).text()).toContain('NombreSecretoDePrueba');
-		expect((await pedir('/panel/biblioteca/importar', { como: editor })).status).toBe(403);
-		const csv = new Blob(['Titulo,Autor\nIntruso,X\n'], { type: 'text/csv' });
-		expect((await pedir('/panel/biblioteca/importar', { ...multipart({ _token: editor.token, accion: 'comparar', planilla: csv }, 'b.csv'), como: editor })).status).toBe(403);
+		expect((await pedir('/panel/biblioteca/importar', { como: admin })).status).toBe(404);
 	});
 
 	it('con Biblioteca y sin Préstamos: no ve ni cambia a quién se prestó cada libro', async () => {
 		const ana = crearUsuario({ nombre: 'Ana Biblioteca', rol: 'editor', invitadoPor: null, idWebauthn: nuevoIdWebauthn() });
 		guardarPermisos(ana.id, ['editarLibros'], []);
 		const sesion = sesionDe(ana.id);
-		const fila = db().prepare("SELECT p.id, p.libro_id FROM prestamos p WHERE p.a_quien = 'NombreSecretoDePrueba'").get() as { id: number; libro_id: number };
+		const fila = db().prepare("SELECT p.id, p.libro_id, p.prestatario_id FROM prestamos p JOIN prestatarios q ON q.id = p.prestatario_id WHERE q.nombre = 'NombreSecretoDePrueba'").get() as { id: number; libro_id: number; prestatario_id: number };
 		const ficha = await (await pedir(`/panel/biblioteca/${fila.libro_id}`, { como: sesion })).text();
 		expect(ficha).toContain('Rayuela');
 		expect(ficha).not.toContain('NombreSecretoDePrueba');
@@ -213,22 +213,62 @@ describe('la biblioteca del panel, por rol', () => {
 			const r = await pedir(`/panel/biblioteca/${fila.libro_id}`, { ...formulario({ _token: sesion.token, accion, prestamo: String(fila.id), a_quien: 'Otro nombre', hasta: '2026-12-01' }), como: sesion });
 			expect(r.status).toBe(403);
 		}
-		expect(db().prepare('SELECT a_quien, hasta FROM prestamos WHERE id = ?').get(fila.id)).toEqual({ a_quien: 'NombreSecretoDePrueba', hasta: null });
+		expect(db().prepare('SELECT q.nombre, p.hasta FROM prestamos p JOIN prestatarios q ON q.id = p.prestatario_id WHERE p.id = ?').get(fila.id)).toEqual({ nombre: 'NombreSecretoDePrueba', hasta: null });
+		// Tampoco ve a las personas: ni su página, ni sus nombres sugeridos al cargar un libro.
+		expect((await pedir(`/panel/prestamos/personas/${fila.prestatario_id}`, { como: sesion })).status).toBe(403);
+		expect(await (await pedir('/panel', { como: sesion })).text()).not.toContain('NombreSecretoDePrueba');
+	});
+});
+
+describe('las personas de los préstamos', () => {
+	it('prestar a alguien nuevo crea la persona, y su página muestra el historial', async () => {
+		const id = (db().prepare("SELECT id FROM libros WHERE titulo = 'El capital'").get() as { id: number }).id;
+		const ficha = await (await pedir(`/panel/biblioteca/${id}`, { como: editor })).text();
+		expect(ficha).toMatch(/<datalist id="prestatarios">.*NombreSecretoDePrueba/s);
+		let r = await pedir(`/panel/biblioteca/${id}`, { ...formulario({ _token: editor.token, accion: 'prestar', a_quien: '  Persona   Nueva ', desde: '2026-12-01' }), como: editor });
+		expect(r.status).toBe(303);
+		const persona = db().prepare("SELECT id FROM prestatarios WHERE nombre = 'Persona Nueva'").get() as { id: number };
+		expect(persona).toBeTruthy();
+		const prestamo = (db().prepare('SELECT id FROM prestamos WHERE libro_id = ? AND hasta IS NULL').get(id) as { id: number }).id;
+		r = await pedir(`/panel/biblioteca/${id}`, { ...formulario({ _token: editor.token, accion: 'volvio', prestamo: String(prestamo), hasta: '2026-12-20' }), como: editor });
+		expect(r.status).toBe(303);
+		// Otra vez, con el mismo nombre en minúsculas: es la misma persona.
+		r = await pedir(`/panel/biblioteca/${id}`, { ...formulario({ _token: editor.token, accion: 'prestar', a_quien: 'persona nueva', desde: '2026-12-28' }), como: editor });
+		expect(r.status).toBe(303);
+		expect((db().prepare('SELECT COUNT(*) AS n FROM prestatarios').get() as { n: number }).n).toBe(2);
+		const pagina = await (await pedir(`/panel/prestamos/personas/${persona.id}`, { como: editor })).text();
+		expect(pagina).toContain('El capital');
+		expect(pagina).toContain('volvió el 20 dic 2026');
+		expect(pagina).toContain('Tiene 1 libro ahora');
+		expect(await (await pedir('/panel/prestamos', { como: editor })).text()).toContain(`/panel/prestamos/personas/${persona.id}`);
+		expect((await pedir(`/panel/prestamos/personas/${persona.id}`)).status).toBe(303);
+	});
+});
+
+describe('el género de los libros', () => {
+	it('la vBiblioteca filtra por género y la ficha lo muestra', async () => {
+		const html = await (await pedir('/vbiblioteca?genero=Econom%C3%ADa&modo=lista')).text();
+		expect(html).toContain('El capital');
+		expect(html).not.toContain('Rayuela');
+		expect(html).toContain('Todos los géneros');
+		const id = (db().prepare("SELECT id FROM libros WHERE titulo = 'El capital'").get() as { id: number }).id;
+		const ficha = await (await pedir(`/vbiblioteca/${id}`)).text();
+		expect(ficha).toContain('<dt>Género</dt>');
+		expect(ficha).toContain('Economía política');
+		// Un género que no está en la lista se ignora.
+		expect(await (await pedir('/vbiblioteca?genero=Inventado&modo=lista')).text()).toContain('Rayuela');
 	});
 
-	it('el admin importa un CSV: primero compara, después aplica', async () => {
-		const csv = new Blob(['Titulo,Autor,Editorial,Anio,Pais,Prestado\nRayuela,"Cortázar, J.",Alfaguara,1963,Argentina,Sí\nEl túnel,"Sabato, E.",Sur,1948,Argentina,No\n'], { type: 'text/csv' });
-		const vista = await (await pedir('/panel/biblioteca/importar', { ...multipart({ _token: admin.token, accion: 'comparar', planilla: csv }, 'b.csv'), como: admin })).text();
-		expect(vista).toContain('El túnel');
-		const paso = vista.match(/name="paso" value="([^"]+)"/)?.[1];
-		expect(paso).toBeTruthy();
-		expect((db().prepare("SELECT COUNT(*) AS n FROM libros WHERE titulo = 'El túnel'").get() as { n: number }).n).toBe(0);
-		const r = await pedir('/panel/biblioteca/importar', { ...formulario({ _token: admin.token, accion: 'aplicar', paso: paso! }), como: admin });
+	it('el panel guarda el género solo si el subgénero es de ese género, y sin género queda en NULL', async () => {
+		const id = (db().prepare("SELECT id FROM libros WHERE titulo = 'Rayuela'").get() as { id: number }).id;
+		const datos = { _token: editor.token, accion: 'editar', titulo: 'Rayuela', autor: 'Cortázar, J.', editorial: 'Sudamericana', anio: '1963', pais: 'Argentina' };
+		const mal = await (await pedir(`/panel/biblioteca/${id}`, { ...formulario({ ...datos, genero: 'Literatura', subgenero: 'Macroeconomía' }), como: editor })).text();
+		expect(mal).toContain('no es un subgénero de Literatura');
+		const r = await pedir(`/panel/biblioteca/${id}`, { ...formulario({ ...datos, genero: 'Literatura', subgenero: 'Novela', subgenero2: 'Fantástico y terror' }), como: editor });
 		expect(r.status).toBe(303);
-		expect((db().prepare("SELECT COUNT(*) AS n FROM libros WHERE titulo = 'El túnel'").get() as { n: number }).n).toBe(1);
-		// El paso no sirve dos veces.
-		const otra = await pedir('/panel/biblioteca/importar', { ...formulario({ _token: admin.token, accion: 'aplicar', paso: paso! }), como: admin });
-		expect(await otra.text()).toMatch(/Subilo de nuevo/);
+		expect(db().prepare('SELECT genero, subgenero, subgenero2 FROM libros WHERE id = ?').get(id)).toEqual({ genero: 'Literatura', subgenero: 'Novela', subgenero2: 'Fantástico y terror' });
+		expect((await pedir(`/panel/biblioteca/${id}`, { ...formulario({ ...datos, genero: '' }), como: editor })).status).toBe(303);
+		expect(db().prepare('SELECT genero, subgenero, subgenero2 FROM libros WHERE id = ?').get(id)).toEqual({ genero: null, subgenero: null, subgenero2: null });
 	});
 });
 

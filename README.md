@@ -5,9 +5,9 @@ que se entra con llaves de acceso (passkeys) y al que otras personas llegan solo
 
 - **La pila:** Astro en modo servidor (adaptador de Node), SQLite (`better-sqlite3`), llaves de acceso con
   SimpleWebAuthn, y Caddy delante en el VPS.
-- **El plan y la maqueta:** `docs/plan-v2.md` y `docs/diseno/`.
-- **El sitio anterior** (Quarto, publicado en GitHub Pages) está en `legado/`: es la fuente de la importación y sigue en
-  el aire hasta que la v2 esté en el VPS.
+- **Lo que pidió Hermes:** `docs/directrices-hermes.md`.
+- **El sitio anterior** (Quarto, publicado en GitHub Pages) está en `legado/`: es la fuente de la migración única
+  (`scripts/migrar-legado.ts`) y se borra después de migrar producción.
 
 ## Andar en local
 
@@ -15,7 +15,7 @@ Hace falta Node 22 o más.
 
 ```
 npm install
-npm run importar          # carga legado/ en datos/hermesfar.db (la biblioteca, el CV, los escritos…)
+npm run migrar:legado    # carga legado/ en datos/hermesfar.db (la biblioteca, el CV, los escritos…), una vez
 npm run admin:invitar     # imprime el link para crear la primera cuenta (vence en 30 minutos)
 npm run dev               # http://localhost:4321
 ```
@@ -42,8 +42,7 @@ En el VPS lo hace solo un timer, una vez por mes.
 - `npm run alertas:probar` manda una prueba por los canales configurados (`docs/alertas.md`);
 - `npm run vigilar` corre una vez la vigilancia.
 
-**Una base que ya existía** (la de desarrollo, por ejemplo) se pone al día con los textos del 28/12/2026 con
-`node scripts/aplicar-cambios-2812.ts`.
+**Los libros se cargan solo desde el panel:** no hay importador de planillas (Hermes, 30/12/2026).
 
 ## Las variables de entorno
 
@@ -65,9 +64,10 @@ npm run test:todo         # compila y corre todo: los flujos de acceso y el serv
 
 - `tests/acceso.test.ts`: invitaciones, llaves de acceso (con un autenticador en software, `tests/llavero.ts`), el
   respaldo con contraseña y código, los códigos de recuperación, el límite de intentos y las sesiones.
-- `tests/contenido.test.ts`: la biblioteca del panel (alta, edición, baja, préstamos), la lectura de CSV y XLSX, la
-  importación del Excel, los textos con versiones, el CV, las obras, y que el Markdown y las subidas no dejen pasar
-  nada peligroso.
+- `tests/contenido.test.ts`: la biblioteca del panel (alta, edición, baja, géneros, préstamos y las personas a las que
+  se les presta), los textos con versiones, el CV, las obras, y que el Markdown y las subidas no dejen pasar nada
+  peligroso.
+- `tests/migrar-legado.test.ts`: la migración única del sitio viejo, y que repetirla no duplica nada.
 - `tests/servidor.test.ts`: contra el servidor en modo producción, los permisos de cada rol en cada pantalla, el origen
   y el token de los formularios, las cabeceras de seguridad, que lo guardado se vea en la próxima visita y que lo
   público nunca muestre a quién se prestó un libro.
@@ -79,9 +79,8 @@ npm run test:todo         # compila y corre todo: los flujos de acceso y el serv
 
 | Sección | Quién | Qué |
 | --- | --- | --- |
-| Biblioteca | admin y editor | Cargar, editar, borrar (con deshacer) y buscar libros; «Leyendo ahora» (solo admin) |
-| Préstamos | admin y editor | A quién y desde cuándo; anotar que volvió |
-| Importar el Excel | admin | Sube el .xlsx o el CSV, muestra qué cambia y recién después lo aplica |
+| Biblioteca | casilla Biblioteca | Cargar, editar (con el género), borrar (con deshacer) y buscar libros; «Leyendo ahora» (Contenido) |
+| Préstamos | casilla Préstamos | A quién (sugiere los nombres ya cargados) y desde cuándo; anotar que volvió; cada persona con su historial |
 | Contenido | admin | Los textos en Markdown con vista previa y versiones, los datos de contacto, la foto, el CV y las imágenes |
 | Escritos | admin | Subir PDF y presentaciones, editarlos, ocultarlos o borrarlos |
 | Personas | admin | Invitar con un link de un solo uso, anular invitaciones, quitar el acceso |
@@ -97,4 +96,4 @@ npm run test:todo         # compila y corre todo: los flujos de acceso y el serv
 | `src/lib/acceso/` | Sesiones, llaves, respaldo, invitaciones, usuarios, registro y límite de intentos; `flujos.ts` los une |
 | `src/lib/cache.ts`, `src/middleware.ts` | La caché de páginas (se vacía al guardar), la sesión, el origen, los permisos y las cabeceras |
 | `src/styles/identidad.css` | Los tokens de diseño (colores, tipografía, espacios), en un solo archivo |
-| `scripts/` | La importación del sitio viejo y la invitación del primer administrador |
+| `scripts/` | La migración única del sitio viejo, la invitación del primer administrador, los informes, las alertas y los respaldos |

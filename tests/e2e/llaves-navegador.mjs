@@ -127,7 +127,7 @@ try {
 	const PANTALLAS = [
 		['e2e-07-biblioteca', '/panel/biblioteca'], ['e2e-08-prestamos', '/panel/prestamos'], ['e2e-09-libro', '/panel/biblioteca/4'],
 		['e2e-10-texto', '/panel/contenido/inicio'], ['e2e-11-contenido', '/panel/contenido'], ['e2e-12-cv', '/panel/cv'],
-		['e2e-13-escritos', '/panel/escritos'], ['e2e-14-importar', '/panel/biblioteca/importar'],
+		['e2e-13-escritos', '/panel/escritos'],
 	];
 	for (const [nombre, ruta] of PANTALLAS) {
 		await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, s);

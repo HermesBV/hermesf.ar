@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { ahora, db, enSegundos } from '../db.ts';
 import { cifrar, descifrar } from './cripto.ts';
 
-export type TipoDesafio = 'ingreso' | 'registro' | 'alta-llave' | 'alta-clave' | 'segundo-paso' | 'reautenticacion' | 'respaldo' | 'importacion';
+export type TipoDesafio = 'ingreso' | 'registro' | 'alta-llave' | 'alta-clave' | 'segundo-paso' | 'reautenticacion' | 'respaldo';
 
 /**
  * Los cupos de desafíos vivos. El único que se pide sin cuenta ni link es «ingreso» (las opciones de la llave): tiene su

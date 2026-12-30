@@ -1,0 +1,87 @@
+---
+/**
+ * Una persona a la que Hermes le presta libros: su historial (qué se le prestó, desde cuándo y cuándo volvió), su nombre
+ * y una nota. Desde acá se une con otra si son la misma: lo decide Hermes. La casilla es la de Préstamos.
+ */
+import Panel from '../../../../layouts/Panel.astro';
+import Icono from '../../../../components/Icono.astro';
+import { editarPrestatario, historialDe, prestatario, prestatarios, unirPrestatarios } from '../../../../lib/biblioteca.ts';
+import { despuesDe, formularioPanel, noPermitido, puede } from '../../../../lib/acceso/web.ts';
+import { fechaCorta } from '../../../../lib/texto.ts';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'verPrestamos')) return noPermitido();
+const id = /^\d{1,7}$/.test(Astro.params.id || '') ? Number(Astro.params.id) : 0;
+const aqui = `/panel/prestamos/personas/${id}`;
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const f = await formularioPanel(Astro, 'verPrestamos');
+	if (f instanceof Response) return f;
+	if (f.get('accion') === 'editar') {
+		const r = editarPrestatario(id, String(f.get('nombre') || ''), String(f.get('nota') || ''));
+		if (r.ok) return despuesDe(aqui, 'Guardado.');
+		error = r.error;
+	} else if (f.get('accion') === 'unir') {
+		const en = Number(f.get('en'));
+		if (unirPrestatarios(id, en)) return despuesDe(`/panel/prestamos/personas/${en}`, 'Listo: quedaron unidas, con todos sus préstamos.');
+		error = 'No se pudieron unir: elegí otra persona.';
+	}
+}
+
+const q = id ? prestatario(id) : null;
+if (!q) return new Response('Esa persona no está.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const historial = historialDe(id);
+const otras = prestatarios().filter((x) => x.id !== id);
+const token = Astro.locals.sesion!.tokenFormularios;
+---
+<Panel titulo={q.nombre} seccion="prestamos">
+	<a class="enlace-volver" href="/panel/prestamos#personas"><Icono nombre="atras" />Préstamos</a>
+	<div class="panel__cabeza"><div><p class="volanta">A quién le presté</p><h1 class="titulo-pagina titulo-pagina--medio">{q.nombre}</h1></div></div>
+	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
+
+	<div class="dos-columnas">
+		<section class="caja">
+			<h2 class="caja__titulo">Historial</h2>
+			<p class="caja__nota">{q.prestados > 0 ? `Tiene ${q.prestados} ${q.prestados === 1 ? 'libro' : 'libros'} ahora. ` : 'No tiene ningún libro ahora. '}{q.total} {q.total === 1 ? 'préstamo' : 'préstamos'} en total.</p>
+			{historial.length > 0 && (
+				<ul class="renglones">
+					{historial.map((p) => (
+						<li class="renglon"><span class="renglon__texto">
+							<b><a href={`/panel/biblioteca/${p.libro_id}`}>{p.titulo}</a></b>
+							<small>{p.autor && `${p.autor} · `}{p.desde ? `desde el ${fechaCorta(p.desde)}` : 'sin fecha'}{p.hasta ? ` · volvió el ${fechaCorta(p.hasta)}` : ' · lo tiene'}{p.nota && ` · ${p.nota}`}{p.libro_borrado && ' · el libro está borrado'}</small>
+						</span></li>
+					))}
+				</ul>
+			)}
+		</section>
+
+		<div class="columna">
+			<section class="caja">
+				<h2 class="caja__titulo">Datos</h2>
+				<form method="post" class="formulario">
+					<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="editar">
+					<label class="campo"><span>Nombre</span><input class="entrada" name="nombre" maxlength="120" required value={q.nombre}></label>
+					<label class="campo"><span>Nota (solo se ve en el panel)</span><textarea class="entrada entrada--area" name="nota" rows="3" maxlength="500">{q.nota}</textarea></label>
+					<div class="formulario__acciones"><button class="boton" type="submit">Guardar</button></div>
+				</form>
+				<p class="caja__nota">Anotada el {fechaCorta(q.creado_en)}.</p>
+			</section>
+
+			{otras.length > 0 && (
+				<section class="caja">
+					<h2 class="caja__titulo">Unir con otra persona</h2>
+					<p class="caja__nota">Si es la misma persona escrita de otra forma, sus préstamos pasan a la que elijas y este nombre deja de estar.</p>
+					<form method="post" class="formulario" data-confirmar={`¿Unir a «${q.nombre}» con la persona elegida? No se puede deshacer.`}>
+						<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="unir">
+						<label class="campo"><span>Es la misma que</span><select class="entrada" name="en" required>
+							<option value="">Elegí…</option>
+							{otras.map((x) => <option value={x.id}>{x.nombre}</option>)}
+						</select></label>
+						<div class="formulario__acciones"><button class="boton boton--secundario" type="submit">Unir</button></div>
+					</form>
+				</section>
+			)}
+		</div>
+	</div>
+</Panel>

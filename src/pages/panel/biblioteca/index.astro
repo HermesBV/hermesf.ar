@@ -35,7 +35,6 @@ const token = Astro.locals.sesion!.tokenFormularios;
 <Panel titulo="Biblioteca" seccion="biblioteca">
 	<div class="panel__cabeza">
 		<div><p class="volanta">Biblioteca</p><h1 class="titulo-pagina">Los <em>libros</em></h1></div>
-		{puede(u, 'importarExcel') && <a class="boton boton--secundario" href="/panel/biblioteca/importar"><Icono nombre="subir" />Importar el Excel</a>}
 	</div>
 	{error && <p class="aviso aviso--alerta" role="alert">{error}</p>}
 

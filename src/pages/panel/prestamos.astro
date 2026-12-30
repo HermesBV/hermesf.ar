@@ -1,7 +1,7 @@
 ---
 import Panel from '../../layouts/Panel.astro';
 import Icono from '../../components/Icono.astro';
-import { devolver, editarPrestamo, prestamosAbiertos, validarFecha } from '../../lib/biblioteca.ts';
+import { devolver, editarPrestamo, nombresParecidos, prestamosAbiertos, prestatarios, validarFecha } from '../../lib/biblioteca.ts';
 import { despuesDe, formularioPanel, noPermitido, puede } from '../../lib/acceso/web.ts';
 import { fechaCorta } from '../../lib/texto.ts';
 
@@ -15,7 +15,7 @@ if (Astro.request.method === 'POST') {
 	if (f instanceof Response) return f;
 	const prestamo = Number(f.get('prestamo'));
 	if (f.get('accion') === 'guardar') {
-		if (editarPrestamo(prestamo, String(f.get('a_quien') || ''), validarFecha(f.get('desde')), null)) return despuesDe('/panel/prestamos', 'Guardado.');
+		if (editarPrestamo(prestamo, String(f.get('a_quien') || ''), validarFecha(f.get('desde')), null, u.id)) return despuesDe('/panel/prestamos', 'Guardado.');
 		error = 'No se pudo guardar: escribí a quién se lo prestaste.';
 	} else if (f.get('accion') === 'volvio') {
 		if (devolver(prestamo)) return despuesDe('/panel/prestamos', 'Anotado: el libro volvió.');
@@ -25,6 +25,8 @@ if (Astro.request.method === 'POST') {
 
 const lista = prestamosAbiertos();
 const sinAnotar = lista.filter((p) => !p.a_quien).length;
+const personas = prestatarios();
+const parecidos = nombresParecidos(personas);
 const token = Astro.locals.sesion!.tokenFormularios;
 ---
 <Panel titulo="Préstamos" seccion="prestamos">
@@ -40,7 +42,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 						<div class="prestamo__libro"><b><a href={`/panel/biblioteca/${p.libro_id}`}>{p.titulo}</a></b><small>{p.autor}{p.desde && ` · desde el ${fechaCorta(p.desde)}`}</small></div>
 						<form method="post" class="prestamo__form">
 							<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="guardar"><input type="hidden" name="prestamo" value={p.id}>
-							<label class="campo"><span>A quién</span><input class={`entrada ${p.a_quien ? '' : 'entrada--falta'}`} name="a_quien" value={p.a_quien} maxlength="120" required placeholder="Sin anotar"></label>
+							<label class="campo"><span>A quién</span><input class={`entrada ${p.a_quien ? '' : 'entrada--falta'}`} name="a_quien" value={p.a_quien} maxlength="120" required placeholder="Sin anotar" list="prestatarios" autocomplete="off"></label>
 							<label class="campo"><span>Desde</span><input class="entrada" type="date" name="desde" value={p.desde ?? ''}></label>
 							<button class="boton boton--secundario boton--chico" type="submit">Guardar</button>
 						</form>
@@ -51,6 +53,27 @@ const token = Astro.locals.sesion!.tokenFormularios;
 					</li>
 				))}
 			</ul>
+			<datalist id="prestatarios">{personas.map((q) => <option value={q.nombre} />)}</datalist>
 		</section>
 	)}
+
+	<section class="caja" aria-labelledby="personas">
+		<h2 class="caja__titulo" id="personas">A quién le presté</h2>
+		{personas.length === 0 ? <p class="caja__nota">Todavía no hay nadie anotado. Cada nombre nuevo que escribas al prestar queda acá, con su historial.</p> : (
+			<ul class="renglones">
+				{personas.map((q) => (
+					<li class="renglon"><span class="renglon__texto">
+						<b><a href={`/panel/prestamos/personas/${q.id}`}>{q.nombre}</a></b>
+						<small>{q.prestados > 0 ? `tiene ${q.prestados} ${q.prestados === 1 ? 'libro' : 'libros'} · ` : ''}{q.total} {q.total === 1 ? 'préstamo' : 'préstamos'} en total{q.ultimo && ` · el último, ${fechaCorta(q.ultimo)}`}</small>
+					</span></li>
+				))}
+			</ul>
+		)}
+		{parecidos.length > 0 && (
+			<div class="aviso" role="note">
+				<p><b>¿Son la misma persona?</b> Estos nombres se parecen. Si lo son, unilas desde la página de una de ellas; si no, no hace falta hacer nada.</p>
+				<ul>{parecidos.map(([a, b]) => <li><a href={`/panel/prestamos/personas/${a.id}`}>{a.nombre}</a> y <a href={`/panel/prestamos/personas/${b.id}`}>{b.nombre}</a></li>)}</ul>
+			</div>
+		)}
+	</section>
 </Panel>

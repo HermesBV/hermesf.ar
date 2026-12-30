@@ -66,11 +66,35 @@ actualiza acá primero.
   persona diga quién es. El cuerpo: «Hola Hermes, quiero pedirte prestado el libro "<título>" de <autor>. Soy ____.»
   → `src/pages/vbiblioteca/[id].astro`.
 - **En el sitio público dice «Prestado», nunca a quién** (22/12/2026).
+- **Por ahora no hay importador; tal vez más adelante** (30/12/2026; Hermes: «no quiero por ahora un importador, tal
+  vez en otro momento, sacalo, solo se cargan desde la web y se traduce el csv previo a una bd»). Los libros se cargan
+  y se editan solo desde el panel. El CSV del sitio viejo pasa a la base una sola vez, con la migración de
+  producción. → `scripts/migrar-legado.ts`, receta §5.
+- **Al prestar, el nombre se sugiere mientras se escribe; uno nuevo crea a la persona, con su historial**
+  (30/12/2026; Hermes: «debería sugerirme abajo mientras escribo aquellos nombres ya ingresados y que si ingreso otra
+  cosa genere un registro nuevo de personas a las q se le prestó y su historial»). Los nombres que se parecen no se
+  unen solos: el panel los muestra y Hermes decide. → `src/lib/biblioteca.ts`, Préstamos → «A quién le presté».
+- **Los préstamos y las personas se guardan siempre, sin plazo de retención** (30/12/2026; Hermes: «Los datos de
+  préstamos guardalos siempre, no va a haber tantos y quiero registro de qué le presté a alguien»).
+- **Cada libro tiene género y hasta dos subgéneros, de una lista cerrada** (30/12/2026; Hermes: «quiero q recorras
+  todos los libros y googlees de qué genero y subgénero es cada uno, y si necesitas agregar columnas de más subgeneros
+  hacelo»). Se editan en el panel, se ven en la ficha y la vBiblioteca filtra por género. Los dudosos los decide
+  Hermes. → `docs/biblioteca-generos.md`, `docs/biblioteca-generos-pendientes.md`, `src/lib/generos.ts`.
+
+## El repo
+
+- **Cada tanto, y siempre al cerrar una iteración, se recorre el repo y se saca lo que sobra** (30/12/2026; Hermes:
+  «Revisá si hay basura en el repo, solés dejar mucha» y «anotá en alguna instrucción q cada tanto tenés que iterar
+  para limpiar basura»). Sobra: los scripts de un solo uso que ya corrieron, lo generado que nada lee (capturas,
+  informes), las maquetas y los planes cuando ya está lo real y lo decidido está acá, y el código, las pruebas y los
+  documentos de lo que se sacó. Antes de borrar se mira qué lo usa; lo que todavía hace falta para un paso pendiente
+  queda, con su borrado anotado en la receta. El historial de git no se reescribe. → `AGENTS.md` («Cleaning Up»).
 
 ## Diseño
 
 - **La dirección visual es la recomendada de la maqueta**: A, editorial, con el inicio en bento (28/12/2026). → los
-  tokens en `src/styles/identidad.css`.
+  tokens en `src/styles/identidad.css`. La maqueta y sus capturas se sacaron del repo el 30/12/2026: están en el
+  historial de git.
 - **Series Macro** (https://series.economicas.uba.ar) tiene una tarjeta en el inicio y un botón en la barra
   (28/12/2026). → `src/lib/enlaces.ts`.
 
@@ -128,7 +152,7 @@ actualiza acá primero.
   «con ckeckbox darles permisos o no a distintas áreas o comandos de telegram. por ejemplo, le voy a armar un usuario a
   mi novia para q pueda cargar listas de compras o pendientes de la casa, pero no otro tipo de tarjetas»).
   - **Las casillas:**
-    - en la web: Biblioteca, Préstamos, Importar Excel, Contenido y escritos;
+    - en la web: Biblioteca, Préstamos, Contenido y escritos (Importar Excel se sacó el 30/12/2026, con el importador);
     - en ERP-H: Entrar, Tareas, Compras, Contactos, Calendario y Mapa, más sus grupos (todos o una lista);
     - «Sus tarjetas con fecha van a tu Google Calendar», apagada por omisión;
     - «Usar el bot».

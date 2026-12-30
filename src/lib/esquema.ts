@@ -307,4 +307,35 @@ export const migraciones: string[] = [
 		creada TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 	) STRICT;
 	`,
+
+	// 7. Biblioteca, 30/12/2026.
+	//    - Las personas a las que Hermes les presta libros: cada préstamo apunta a una, y cada una tiene su historial.
+	//      Los préstamos y las personas no se borran por tiempo.
+	//    - El género y hasta dos subgéneros de cada libro (src/lib/generos.ts). Sin clasificar, NULL.
+	//    - Sin importador del Excel: se va su casilla y sus pasos a medio camino.
+	`
+	CREATE TABLE prestatarios (
+		id INTEGER PRIMARY KEY,
+		nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		nota TEXT NOT NULL DEFAULT '',
+		creado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		creado_por INTEGER REFERENCES usuarios(id)
+	) STRICT;
+	-- Los nombres ya anotados pasan a ser personas. Solo se juntan los que son iguales salvo espacios y mayúsculas: los
+	-- parecidos los decide Hermes (Préstamos → A quién le presté).
+	INSERT OR IGNORE INTO prestatarios (nombre)
+		SELECT trim(a_quien) FROM prestamos WHERE trim(a_quien) <> '' ORDER BY id;
+	ALTER TABLE prestamos ADD COLUMN prestatario_id INTEGER REFERENCES prestatarios(id);
+	UPDATE prestamos SET prestatario_id = (SELECT id FROM prestatarios WHERE nombre = trim(prestamos.a_quien))
+		WHERE trim(a_quien) <> '';
+	ALTER TABLE prestamos DROP COLUMN a_quien;
+	CREATE INDEX prestamos_prestatario ON prestamos(prestatario_id);
+
+	ALTER TABLE libros ADD COLUMN genero TEXT CHECK (genero <> '');
+	ALTER TABLE libros ADD COLUMN subgenero TEXT CHECK (subgenero <> '');
+	ALTER TABLE libros ADD COLUMN subgenero2 TEXT CHECK (subgenero2 <> '');
+
+	DELETE FROM permisos WHERE permiso = 'importarExcel';
+	DELETE FROM desafios WHERE tipo = 'importacion';
+	`,
 ];

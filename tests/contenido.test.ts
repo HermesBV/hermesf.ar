@@ -1,19 +1,21 @@
 /**
- * La biblioteca del panel, la importación del Excel y la edición del contenido, sin HTTP. También: que guardar vacíe la
- * caché de páginas y que el Markdown y las subidas no dejen pasar nada peligroso.
+ * La biblioteca del panel (libros, géneros, préstamos y personas) y la edición del contenido, sin HTTP. También: que
+ * guardar vacíe la caché de páginas y que el Markdown y las subidas no dejen pasar nada peligroso.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirBase, db, usarBase, versionContenido } from '../src/lib/db.ts';
 import { guardarCache, leerCache } from '../src/lib/cache.ts';
-import { buscarLibros, borrarLibro, crearLibro, devolver, editarLibro, editarPrestamo, libroPanel, prestar, restaurarLibro, validarLibro } from '../src/lib/biblioteca.ts';
-import { aplicar, comparar } from '../src/lib/importacion.ts';
-import { leerCsv, leerPlanilla, leerXlsx } from '../src/lib/planillas.ts';
+import { buscarLibros, borrarLibro, crearLibro, devolver, editarLibro, editarPrestamo, editarPrestatario, historialDe, libroPanel, nombresParecidos, nombresPrestatarios, prestar, prestatarios, restaurarLibro, unirPrestatarios, validarLibro } from '../src/lib/biblioteca.ts';
+import { GENEROS, validarClasificacion } from '../src/lib/generos.ts';
+import { migraciones } from '../src/lib/esquema.ts';
+import Database from 'better-sqlite3';
+import { readFileSync } from 'node:fs';
 import { crearEntrada, crearSeccion, crearObra, editarObra, guardarAjustes, guardarPagina, mover, obraPanel, restaurarVersion, validarObra, versiones } from '../src/lib/edicion.ts';
 import { contacto, cv, filtrarLibros, libros, obra, obras, pagina } from '../src/lib/contenido.ts';
 import { markdown } from '../src/lib/markdown.ts';
+import { fechaCorta } from '../src/lib/texto.ts';
 import { reconocerTipo } from '../src/lib/media.ts';
-import { armarXlsx } from './xlsx.ts';
 
 const formulario = (datos: Record<string, string>) => ({ get: (k: string) => (k in datos ? datos[k] : null) });
 const HERMES = 1;
@@ -54,6 +56,7 @@ describe('la biblioteca desde el panel', () => {
 		expect(prestar(id, 'Otra persona', null, '', HERMES).ok).toBe(false);
 		expect(editarPrestamo(p.valor, 'Martín G.', '2026-11-03', null)).toBe(true);
 		expect(libroPanel(id)?.prestamo).toMatchObject({ a_quien: 'Martín G.', nota: 'lo pidió para la facu' });
+		expect(nombresPrestatarios()).toEqual(['Martín', 'Martín G.']);
 		expect(editarPrestamo(p.valor, '   ', null, null)).toBe(false);
 		expect(libros()[0].prestado).toBe(true);
 		expect(devolver(p.valor)).toBe(true);
@@ -70,53 +73,103 @@ describe('la biblioteca desde el panel', () => {
 	});
 });
 
-describe('las planillas y la importación del Excel', () => {
-	const CABECERA = ['Titulo', 'Autor', 'Editorial', 'Anio', 'Pais', 'Prestado'];
+describe('las personas a las que se les presta', () => {
+	const libroNuevo = (titulo: string): number => crearLibro({ titulo, autor: '', editorial: '', anio: null, pais: '', notas: '' }, HERMES);
 
-	it('lee un CSV con comillas, comas y punto y coma', () => {
-		expect(leerCsv('Titulo,Autor\n"Uno, dos","Pichon-Riviere, E. ; Pampliega, A."\r\n"Con ""comillas""",X\n')).toEqual([
-			['Titulo', 'Autor'], ['Uno, dos', 'Pichon-Riviere, E. ; Pampliega, A.'], ['Con "comillas"', 'X'],
+	it('un nombre nuevo crea la persona; el mismo nombre (sin mayúsculas ni espacios de más) es la misma', () => {
+		const a = libroNuevo('Uno');
+		const b = libroNuevo('Dos');
+		const p = prestar(a, 'Martín  García', '2026-10-01', '', HERMES);
+		if (!p.ok) throw new Error(p.error);
+		expect(prestar(b, ' martín garcía ', '2026-11-01', '', HERMES).ok).toBe(true);
+		expect(prestatarios()).toHaveLength(1);
+		expect(nombresPrestatarios()).toEqual(['Martín García']);
+		expect(devolver(p.valor, '2026-10-20')).toBe(true);
+		const historial = historialDe(prestatarios()[0].id);
+		expect(historial.map((h) => [h.titulo, h.desde, h.hasta])).toEqual([['Dos', '2026-11-01', null], ['Uno', '2026-10-01', '2026-10-20']]);
+		expect(prestatarios()[0]).toMatchObject({ prestados: 1, total: 2, ultimo: '2026-11-01' });
+	});
+
+	it('cambiar a quién en un préstamo abierto apunta a otra persona (o la crea); el historial de la primera no se pierde', () => {
+		const a = libroNuevo('Uno');
+		const p = prestar(a, 'Ana', null, '', HERMES);
+		if (!p.ok) throw new Error(p.error);
+		expect(editarPrestamo(p.valor, 'Ana Pérez', '2026-12-01', null, HERMES)).toBe(true);
+		expect(libroPanel(a)?.prestamo?.a_quien).toBe('Ana Pérez');
+		expect(prestatarios().map((q) => q.nombre)).toEqual(['Ana Pérez', 'Ana']);
+	});
+
+	it('lista los nombres parecidos sin unirlos, y unir pasa los préstamos a la elegida', () => {
+		const ids = ['Martín', 'Martín G.', 'Martin', 'Lucía Fernández', 'Lucia Fernandes', 'Pedro'].map((n, i) => {
+			const r = prestar(libroNuevo(`Libro ${i}`), n, null, '', HERMES);
+			if (!r.ok) throw new Error(r.error);
+			return (db().prepare('SELECT prestatario_id AS id FROM prestamos WHERE id = ?').get(r.valor) as { id: number }).id;
+		});
+		const pares = nombresParecidos().map(([a, b]) => [a.nombre, b.nombre].sort().join(' / ')).sort();
+		expect(pares).toEqual(['Lucia Fernandes / Lucía Fernández', 'Martin / Martín', 'Martin / Martín G.', 'Martín / Martín G.']);
+		expect(prestatarios()).toHaveLength(6);
+		expect(unirPrestatarios(ids[1], ids[0])).toBe(true);
+		expect(prestatarios()).toHaveLength(5);
+		expect(historialDe(ids[0])).toHaveLength(2);
+		expect(unirPrestatarios(ids[0], ids[0])).toBe(false);
+		// Renombrar a un nombre que ya es de otra no se hace solo: eso es unirlas.
+		expect(editarPrestatario(ids[2], 'martín', '').ok).toBe(false);
+		expect(editarPrestatario(ids[2], 'Martín López', 'compañero de la facu').ok).toBe(true);
+	});
+
+	it('la migración pasa los nombres anotados a personas, sin unir los que solo se parecen', () => {
+		const b = new Database(':memory:');
+		b.transaction(() => { for (const m of migraciones.slice(0, 6)) b.exec(m); })();
+		b.exec(`INSERT INTO libros (id, titulo) VALUES (1, 'A'), (2, 'B'), (3, 'C'), (4, 'D');
+			INSERT INTO prestamos (libro_id, a_quien, desde, hasta) VALUES (1, 'Juan', '2026-01-01', '2026-02-01'), (2, ' juan ', '2026-03-01', NULL),
+				(3, 'Juan P.', '2026-03-02', NULL), (4, '', NULL, NULL);`);
+		b.exec(migraciones[6]);
+		expect(b.prepare('SELECT nombre FROM prestatarios ORDER BY id').all()).toEqual([{ nombre: 'Juan' }, { nombre: 'Juan P.' }]);
+		expect(b.prepare('SELECT libro_id, prestatario_id FROM prestamos ORDER BY libro_id').all()).toEqual([
+			{ libro_id: 1, prestatario_id: 1 }, { libro_id: 2, prestatario_id: 1 }, { libro_id: 3, prestatario_id: 2 }, { libro_id: 4, prestatario_id: null },
 		]);
 	});
 
-	it('lee un xlsx: textos compartidos, números y celdas vacías', () => {
-		const xlsx = armarXlsx([CABECERA, ['La silla del águila', 'Fuentes, C.', 'Santillana', 2004, 'España', 'No'], ['Sin año & <raro>', '', '', '', '', 'Sí']]);
-		expect(leerXlsx(xlsx)).toEqual([CABECERA, ['La silla del águila', 'Fuentes, C.', 'Santillana', '2004', 'España', 'No'], ['Sin año & <raro>', '', '', '', '', 'Sí']]);
-		expect(leerPlanilla(xlsx)[1][0]).toBe('La silla del águila');
-		expect(() => leerXlsx(Buffer.from('PK\u0003\u0004 esto no es un zip'))).toThrow();
+	it('las fechas de los préstamos se muestran tal cual, sin correrlas de huso', () => {
+		expect(fechaCorta('2026-12-20')).toBe('20 dic 2026');
+		expect(fechaCorta('2026-12-20T02:00:00.000Z')).toBe('19 dic 2026');
 	});
 
-	it('compara antes de aplicar: nuevos, cambiados, faltan; y el prestado abre o cierra préstamos', () => {
-		const a = crearLibro({ titulo: 'Rayuela', autor: 'Cortázar, J.', editorial: 'Sudamericana', anio: 1963, pais: 'Argentina', notas: '' }, HERMES);
-		const b = crearLibro({ titulo: 'Ficciones', autor: 'Borges, J. L.', editorial: 'Emecé', anio: 1944, pais: 'Argentina', notas: '' }, HERMES, 'Sofía');
-		const c = crearLibro({ titulo: 'Que no está', autor: 'Nadie', editorial: '', anio: null, pais: '', notas: '' }, HERMES);
-		const plan = comparar([
-			CABECERA,
-			['RAYUELA', 'Cortazar, J.', 'Alfaguara', '1963', 'Argentina', 'Sí'],
-			['Ficciones', 'Borges, J. L.', 'Emecé', '1944', 'Argentina', 'No'],
-			['El túnel', 'Sabato, E.', 'Sur', '1948', 'Argentina', 'No'],
-			['El túnel', 'Sabato, E.', 'Sur', '1948', 'Argentina', 'No'],
-			['', 'Sin título', '', '', '', ''],
-		]);
-		expect(plan.nuevos.map((l) => l.titulo)).toEqual(['El túnel']);
-		expect(plan.cambiados.map((x) => [x.id, x.campos])).toEqual([[a, ['editorial', 'prestado']], [b, ['prestado']]]);
-		expect(plan.faltan.map((x) => x.id)).toEqual([c]);
-		expect(plan.errores).toHaveLength(2);
-		// Comparar no cambia nada.
-		expect(libroPanel(a)?.editorial).toBe('Sudamericana');
+	it('ningún código borra préstamos ni personas (no hay plazo de retención)', () => {
+		for (const ruta of ['src/lib/biblioteca.ts', 'src/lib/acceso/registro.ts', 'scripts/vigilar.ts', 'scripts/respaldo.ts']) {
+			const codigo = readFileSync(ruta, 'utf8');
+			expect(codigo).not.toMatch(/DELETE FROM prestamos/i);
+			expect(codigo.match(/DELETE FROM prestatarios/gi)?.length ?? 0).toBeLessThanOrEqual(ruta === 'src/lib/biblioteca.ts' ? 1 : 0);
+		}
+	});
+});
 
-		const r = aplicar(plan, HERMES, false);
-		expect(r).toEqual({ agregados: 1, actualizados: 2, borrados: 0 });
-		expect(libroPanel(a)).toMatchObject({ editorial: 'Alfaguara', prestamo: { a_quien: '' } });
-		expect(libroPanel(b)?.prestamo).toBeNull();
-		expect(libroPanel(c)?.borrado_en).toBeNull();
-		expect(aplicar(comparar([CABECERA, ['Rayuela', 'Cortázar, J.', 'Alfaguara', '1963', 'Argentina', 'Sí']]), HERMES, true).borrados).toBe(3);
+describe('el género de los libros', () => {
+	it('solo acepta géneros y subgéneros de la lista, cada subgénero de su género', () => {
+		expect(validarClasificacion('Literatura', 'Novela', 'Ciencia ficción')).toEqual({ ok: true, valor: { genero: 'Literatura', subgenero: 'Novela', subgenero2: 'Ciencia ficción' } });
+		expect(validarClasificacion('Literatura', 'Macroeconomía', '').ok).toBe(false);
+		expect(validarClasificacion('Inventado', '', '').ok).toBe(false);
+		expect(validarClasificacion('', 'Novela', '').ok).toBe(false);
+		expect(validarClasificacion('Literatura', '', 'Novela')).toEqual({ ok: true, valor: { genero: 'Literatura', subgenero: 'Novela', subgenero2: null } });
+		expect(validarClasificacion('', '', '')).toEqual({ ok: true, valor: { genero: null, subgenero: null, subgenero2: null } });
+		expect(validarClasificacion('Literatura', 'Novela', 'Novela').ok && validarClasificacion('Literatura', 'Novela', 'Novela')).toMatchObject({ valor: { subgenero2: null } });
 	});
 
-	it('sin la columna del título, no importa nada', () => {
-		const plan = comparar([['Nombre', 'Autor'], ['X', 'Y']]);
-		expect(plan.nuevos).toHaveLength(0);
-		expect(plan.errores[0]).toMatch(/Titulo/);
+	it('se guarda y se filtra en la vBiblioteca', () => {
+		const d = validarLibro(formulario({ titulo: 'El capital', genero: 'Economía', subgenero: 'Economía política' }));
+		if (!d.ok) throw new Error(d.error);
+		const id = crearLibro(d.valor, HERMES);
+		crearLibro({ titulo: 'Rayuela', autor: '', editorial: '', anio: null, pais: '', notas: '' }, HERMES);
+		expect(libroPanel(id)).toMatchObject({ genero: 'Economía', subgenero: 'Economía política', subgenero2: null });
+		expect(libros().find((l) => l.titulo === 'Rayuela')?.genero).toBeNull();
+		expect(filtrarLibros(libros(), { genero: 'Economía' }).map((l) => l.titulo)).toEqual(['El capital']);
+	});
+
+	it('la lista del código y la de docs/biblioteca-generos.md son la misma', () => {
+		const doc = readFileSync('docs/biblioteca-generos.md', 'utf8');
+		const filas = [...doc.matchAll(/^\| ([^|]+) \| ([^|]+) \|$/gm)].filter(([, g]) => g !== 'Género' && !g.startsWith('---'));
+		const delDoc = Object.fromEntries(filas.map(([, g, subs]) => [g.trim(), subs.split('·').map((x) => x.trim())]));
+		expect(delDoc).toEqual(GENEROS);
 	});
 });
 

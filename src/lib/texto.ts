@@ -37,5 +37,12 @@ export const fechaHora = (iso: string): string => {
 	return `${d.getUTCDate()} ${MESES_CORTOS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${hh}:${mm}`;
 };
 
-/** Un instante ISO → «22 dic 2026». */
-export const fechaCorta = (iso: string): string => fechaHora(iso).split(',')[0];
+/**
+ * Un instante ISO → «22 dic 2026», en la hora de Buenos Aires. Una fecha sola («2026-12-20», la de un préstamo) ya es
+ * de Buenos Aires: se muestra tal cual, sin correrla de huso (antes salía un día antes).
+ */
+export const fechaCorta = (iso: string): string => {
+	const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+	if (dia) return `${Number(dia[3])} ${MESES_CORTOS[Number(dia[2]) - 1]} ${dia[1]}`;
+	return fechaHora(iso).split(',')[0];
+};
