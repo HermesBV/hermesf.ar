@@ -6,8 +6,8 @@ que se entra con llaves de acceso (passkeys) y al que otras personas llegan solo
 - **La pila:** Astro en modo servidor (adaptador de Node), SQLite (`better-sqlite3`), llaves de acceso con
   SimpleWebAuthn, y Caddy delante en el VPS.
 - **Lo que pidió Hermes:** `docs/directrices-hermes.md`.
-- **El sitio anterior** (Quarto, publicado en GitHub Pages) está en `legado/`: es la fuente de la migración única
-  (`scripts/migrar-legado.ts`) y se borra después de migrar producción.
+- **El sitio anterior** (Quarto) sigue en GitHub Pages y en la rama `main`. Su contenido pasó a la base de producción
+  el 30/12/2026, con una migración única que ya se sacó del repo (está en el historial de git).
 
 ## Andar en local
 
@@ -15,12 +15,13 @@ Hace falta Node 22 o más.
 
 ```
 npm install
-npm run migrar:legado    # carga legado/ en datos/hermesfar.db (la biblioteca, el CV, los escritos…), una vez
 npm run admin:invitar     # imprime el link para crear la primera cuenta (vence en 30 minutos)
 npm run dev               # http://localhost:4321
 ```
 
 Abrí el link de la invitación en el mismo navegador (las llaves de acceso piden `localhost` o `https`) y creá tu llave.
+La base local nace vacía. Para trabajar con el contenido real, copiá a `datos/` la base y `media/` de un respaldo de
+producción (`deploy/bajar-respaldos.sh`, receta §9).
 
 Para probar como en producción:
 
@@ -67,7 +68,6 @@ npm run test:todo         # compila y corre todo: los flujos de acceso y el serv
 - `tests/contenido.test.ts`: la biblioteca del panel (alta, edición, baja, géneros, préstamos y las personas a las que
   se les presta), los textos con versiones, el CV, las obras, y que el Markdown y las subidas no dejen pasar nada
   peligroso.
-- `tests/migrar-legado.test.ts`: la migración única del sitio viejo, y que repetirla no duplica nada.
 - `tests/servidor.test.ts`: contra el servidor en modo producción, los permisos de cada rol en cada pantalla, el origen
   y el token de los formularios, las cabeceras de seguridad, que lo guardado se vea en la próxima visita y que lo
   público nunca muestre a quién se prestó un libro.
@@ -96,4 +96,4 @@ npm run test:todo         # compila y corre todo: los flujos de acceso y el serv
 | `src/lib/acceso/` | Sesiones, llaves, respaldo, invitaciones, usuarios, registro y límite de intentos; `flujos.ts` los une |
 | `src/lib/cache.ts`, `src/middleware.ts` | La caché de páginas (se vacía al guardar), la sesión, el origen, los permisos y las cabeceras |
 | `src/styles/identidad.css` | Los tokens de diseño (colores, tipografía, espacios), en un solo archivo |
-| `scripts/` | La migración única del sitio viejo, la invitación del primer administrador, los informes, las alertas y los respaldos |
+| `scripts/` | La invitación del primer administrador, los informes, las alertas, la vigilancia y los respaldos |

@@ -51,5 +51,6 @@ Cada libro quedó con la fuente (una URL) y la confianza: **alta**, **media** o 
 | Baja | 157 | No se encontró el libro, la fuente es de otro, o no se sabe qué es | Queda sin género (NULL) |
 
 Los de confianza media y baja están en `docs/biblioteca-generos-pendientes.md`. Los de baja traen una propuesta, que es
-solo una pista. Hermes los decide desde el panel. Los datos (`legado/bds/generos.csv`) llegan a producción con la
-migración del legado (`docs/despliegue/receta.md`). Después de esa carga, el género se edita solo desde el panel.
+solo una pista. Hermes los decide desde el panel. Los datos llegaron a producción con la migración del 30/12/2026
+(`legado/bds/generos.csv`, con la fuente de cada libro, queda en el historial de git). Desde entonces, el género se edita
+solo desde el panel.

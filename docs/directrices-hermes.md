@@ -7,8 +7,8 @@ actualiza acá primero.
 ## Textos
 
 - **La descripción del inicio**, textual (28/12/2026): «Consultoría de Ciberseguridad en Ch'aska y Coordinador de
-  Datos del área Macro del IIEP (FCE-UBA)». → `src/lib/textos-hermes.ts` (`DESCRIPCION`); Hermes la edita desde el
-  panel.
+  Datos del área Macro del IIEP (FCE-UBA)». Vive en la base (la página «inicio»); Hermes
+  la edita desde el panel.
 - **Las palabras clave** arriba del nombre: «Sociología · Economía · Datos · Ciberseguridad», con «Ciberseguridad»
   después de «Datos» (28/12/2026). → `VOLANTA`.
 - **«Email», nunca «Correo»**, en todo el sitio, público y panel (28/12/2026).
@@ -68,8 +68,8 @@ actualiza acá primero.
 - **En el sitio público dice «Prestado», nunca a quién** (22/12/2026).
 - **Por ahora no hay importador; tal vez más adelante** (30/12/2026; Hermes: «no quiero por ahora un importador, tal
   vez en otro momento, sacalo, solo se cargan desde la web y se traduce el csv previo a una bd»). Los libros se cargan
-  y se editan solo desde el panel. El CSV del sitio viejo pasa a la base una sola vez, con la migración de
-  producción. → `scripts/migrar-legado.ts`, receta §5.
+  y se editan solo desde el panel. El CSV del sitio viejo pasó a la base una sola vez, con la migración de
+  producción del 30/12/2026, que después se sacó del repo (está en el historial de git).
 - **Al prestar, el nombre se sugiere mientras se escribe; uno nuevo crea a la persona, con su historial**
   (30/12/2026; Hermes: «debería sugerirme abajo mientras escribo aquellos nombres ya ingresados y que si ingreso otra
   cosa genere un registro nuevo de personas a las q se le prestó y su historial»). Los nombres que se parecen no se
