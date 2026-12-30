@@ -3,8 +3,9 @@
 ## Project Overview
 
 The personal website of Hermes Fernández, version 2: an Astro site in server mode (Node adapter) backed by SQLite, with
-a private panel. The plan is `docs/plan-v2.md`; the design mockup is `docs/diseno/`. The previous Quarto site lives in
-`legado/` and is only the source for `scripts/importar-legado.ts`.
+a private panel. The previous Quarto site lives in `legado/` and is only the source for the one-time migration
+`scripts/migrar-legado.ts`; it is deleted once production is migrated (`docs/despliegue/receta.md`). Books are added
+and edited only from the panel: there is no spreadsheet importer.
 
 All content (pages, CV, writings, library) lives in the database, not in the repo: edits from the panel show up on the
 next request because every write bumps `meta.version_contenido` and clears the in-memory page cache.
@@ -34,7 +35,7 @@ half-done, the alerts). Update it first when Hermes asks for something new.
 
 ## Local Commands
 
-- `npm install`, then `npm run importar` and `npm run admin:invitar`.
+- `npm install`, then `npm run migrar:legado` (once, on an empty base) and `npm run admin:invitar`.
 - `npm run dev` (http://localhost:4321) or `npm run build && npm start`.
 - `npm run test:todo` builds and runs every suite.
 
@@ -47,3 +48,20 @@ half-done, the alerts). Update it first when Hermes asks for something new.
   the server with `puede()` in `src/lib/acceso/web.ts`.
 - Never commit `datos/`, keys or the database. The repository is public.
 - Pin new dependencies to an exact version published at least two weeks earlier.
+
+## Cleaning Up
+
+Hermes asked (30/12/2026) that agents clean up after themselves. **Every so often, and always when closing an
+iteration, walk the whole repository and delete what no longer serves**, in its own commit. Git history keeps it: never
+rewrite history to clean up.
+
+What counts as leftovers:
+- one-off scripts that already ran (a data fix, a one-time migration once production is migrated);
+- generated output nothing reads (screenshots, reports, build artifacts, exports);
+- prototypes and mockups once the real thing exists, and plans whose decisions are already made and recorded in
+  `docs/directrices-hermes.md`;
+- code, tests, permissions, routes and docs of a feature that was removed;
+- duplicated files, temporary files, commented-out code and docs that describe something that no longer exists.
+
+Before deleting, check what uses it (`git grep`). If something is still needed for a pending step (for example
+`legado/` until production is migrated), leave it and write the removal as a step in `docs/despliegue/receta.md`.

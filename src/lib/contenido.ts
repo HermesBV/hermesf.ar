@@ -3,6 +3,7 @@
 import { db } from './db.ts';
 import { leerArchivo, type Archivo } from './media.ts';
 import { normalizar } from './texto.ts';
+import { NOMBRES_GENEROS } from './generos.ts';
 
 export type Contacto = { correo: string; linkedin: string; github: string };
 
@@ -72,7 +73,7 @@ export const cv = (): SeccionCv[] => {
 
 // --- Biblioteca -------------------------------------------------------------------------------------------------
 
-export type Libro = { id: number; titulo: string; autor: string; editorial: string; anio: number | null; pais: string; prestado: boolean };
+export type Libro = { id: number; titulo: string; autor: string; editorial: string; anio: number | null; pais: string; genero: string | null; subgenero: string | null; subgenero2: string | null; prestado: boolean };
 
 export const DECADAS = ['Sin año', 'Hasta 1950', '1960', '1970', '1980', '1990', '2000', '2010', '2020'] as const;
 export const PAISES_COLOR = ['Argentina', 'España', 'México', 'Uruguay', 'Chile'] as const;
@@ -85,11 +86,11 @@ export const decadaDe = (anio: number | null): number => {
 
 export const ORDENES = ['autor', 'titulo', 'editorial', 'anio', 'pais', 'estado'] as const;
 export type Orden = (typeof ORDENES)[number];
-export type Filtros = { q?: string; pais?: string; decada?: number; estado?: 'casa' | 'prestado'; orden?: Orden; dir?: 'asc' | 'desc' };
+export type Filtros = { q?: string; pais?: string; genero?: string; decada?: number; estado?: 'casa' | 'prestado'; orden?: Orden; dir?: 'asc' | 'desc' };
 
 /** Todos los libros visibles (sin los borrados), con si están prestados. */
 export const libros = (): Libro[] =>
-	(db().prepare(`SELECT l.id, l.titulo, l.autor, l.editorial, l.anio, l.pais,
+	(db().prepare(`SELECT l.id, l.titulo, l.autor, l.editorial, l.anio, l.pais, l.genero, l.subgenero, l.subgenero2,
 		EXISTS (SELECT 1 FROM prestamos p WHERE p.libro_id = l.id AND p.hasta IS NULL) AS prestado
 		FROM libros l WHERE l.borrado_en IS NULL`).all() as Array<Omit<Libro, 'prestado'> & { prestado: number }>)
 		.map((l) => ({ ...l, prestado: l.prestado === 1 }));
@@ -99,6 +100,7 @@ export const filtrarLibros = (todos: Libro[], f: Filtros): Libro[] => {
 	const palabras = q.split(/\s+/).filter(Boolean);
 	const lista = todos.filter((l) => {
 		if (f.pais && l.pais !== f.pais) return false;
+		if (f.genero && l.genero !== f.genero) return false;
 		if (f.decada !== undefined && decadaDe(l.anio) !== f.decada) return false;
 		if (f.estado && (f.estado === 'prestado') !== l.prestado) return false;
 		if (!palabras.length) return true;
@@ -123,6 +125,9 @@ export const filtrarLibros = (todos: Libro[], f: Filtros): Libro[] => {
 };
 
 export const libro = (id: number): Libro | null => libros().find((l) => l.id === id) ?? null;
+
+/** Los géneros que tiene la biblioteca, de la lista cerrada y en su orden (src/lib/generos.ts). */
+export const generos = (todos: Libro[]): string[] => NOMBRES_GENEROS.filter((g) => todos.some((l) => l.genero === g));
 
 export const paises = (todos: Libro[]): string[] => {
 	const cuenta = new Map<string, number>();

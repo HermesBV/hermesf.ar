@@ -201,7 +201,7 @@ describe('el respaldo: contraseña, código y recuperación', () => {
 	});
 });
 
-describe('lo que encontró la revisión de seguridad', () => {
+describe('más protecciones del acceso', () => {
 	it('una ráfaga de contraseñas simultáneas no pasa entera el límite', async () => {
 		const { token } = crearInvitacion('editor', '', 3600, null);
 		const r = await empezarInvitacionConClave(token, 'Martín Gómez', 'una frase larga de prueba', desde);

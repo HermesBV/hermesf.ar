@@ -64,7 +64,25 @@ const iniciarEditor = (editor: HTMLElement): void => {
 	});
 };
 
+/**
+ * El subgénero sigue al género: solo se ven los del género elegido, y uno de otro género se borra. Sin JavaScript se ven
+ * todos, agrupados, y el servidor rechaza el que no corresponde (sin perder lo escrito).
+ */
+const iniciarGeneros = (form: HTMLFormElement): void => {
+	const genero = form.querySelector<HTMLSelectElement>('select[data-genero]');
+	if (!genero) return;
+	const aplicar = (): void => {
+		form.querySelectorAll<HTMLSelectElement>('select[data-subgenero]').forEach((s) => {
+			s.querySelectorAll('optgroup').forEach((g) => { g.hidden = g.label !== genero.value; g.disabled = g.label !== genero.value; });
+			if (s.selectedOptions[0]?.parentElement instanceof HTMLOptGroupElement && s.selectedOptions[0].parentElement.label !== genero.value) s.value = '';
+		});
+	};
+	genero.addEventListener('change', aplicar);
+	aplicar();
+};
+
 export const iniciarPanel = (): void => {
+	document.querySelectorAll<HTMLFormElement>('form').forEach(iniciarGeneros);
 	document.querySelectorAll<HTMLElement>('[data-editor]').forEach(iniciarEditor);
 	document.querySelectorAll<HTMLFormElement>('form[data-confirmar]').forEach((f) =>
 		f.addEventListener('submit', (ev) => { if (!window.confirm(f.dataset.confirmar || '¿Seguro?')) ev.preventDefault(); }));

@@ -1,11 +1,19 @@
 /**
- * Importa el contenido del sitio Quarto (legado/) a la base: la biblioteca, el CV, los escritos, los informes, las
- * presentaciones, la foto, los textos y las redirecciones de las direcciones viejas.
+ * La migración única del sitio Quarto (legado/) a la base: la biblioteca (los 553 libros de legado/bds/Biblioteca.csv y
+ * sus 27 préstamos), el género de cada libro (legado/bds/generos.csv), el CV, los escritos, los informes, las
+ * presentaciones, la foto, los textos y las redirecciones de las direcciones viejas. Se corre una vez en producción
+ * (docs/despliegue/receta.md). No hay importador en la web: después de esto, los libros se cargan desde el panel.
  *
- * Uso:  node scripts/importar-legado.ts [--reemplazar]
+ * Uso:  node scripts/migrar-legado.ts
  *
- * Sin --reemplazar no toca una base que ya tiene libros. Con --reemplazar borra el contenido (nunca las personas, sus
- * llaves ni el registro de accesos) y lo vuelve a importar. Los archivos se guardan una sola vez por su sha256.
+ * Se puede repetir sin duplicar nada:
+ * - la primera corrida deja la marca `legado_migrado` en `meta`; con la marca, solo completa los géneros que falten;
+ * - los libros entran solo si la base no tiene ninguno (ni borrado), así una base con libros no se toca;
+ * - las obras, las páginas, los ajustes y las redirecciones entran si no estaban; el CV, si está vacío;
+ * - el género se pone solo en los libros sin género (NULL) que nadie editó desde el panel: lo que Hermes cambió, o dejó
+ *   «Sin género» a propósito, queda; los que no están en generos.csv (los dudosos y los sin investigar,
+ *   docs/biblioteca-generos-pendientes.md) quedan en NULL, para el panel;
+ * - los archivos se guardan una sola vez, por su sha256.
  *
  * Lo que no estaba en la página vieja y se suma acá (los informes 13 a 16 y la presentación de la UCA) lleva la fecha
  * deducida del PDF o del archivo: Hermes la confirma desde el panel.
@@ -16,11 +24,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { abrirBase, type Base } from '../src/lib/db.ts';
 import { guardarArchivo } from '../src/lib/media.ts';
+import { validarClasificacion } from '../src/lib/generos.ts';
 import { slugDe } from '../src/lib/texto.ts';
 import { BAJADAS, CV_CHASKA, VOLANTA } from '../src/lib/textos-hermes.ts';
 
 const legado = resolve('legado');
-const reemplazar = process.argv.includes('--reemplazar');
 
 // --- Utilidades -------------------------------------------------------------------------------------------------
 
@@ -177,22 +185,40 @@ const leerCv = (): Array<{ titulo: string; entradas: Entrada[] }> => {
 	});
 };
 
-// --- La importación ---------------------------------------------------------------------------------------------
+// --- La migración -----------------------------------------------------------------------------------------------
 
-const borrarContenido = (b: Base): void => {
-	b.exec(`
-		DELETE FROM prestamos; DELETE FROM libros; DELETE FROM obras; DELETE FROM cv_entradas; DELETE FROM cv_secciones;
-		DELETE FROM paginas_versiones; DELETE FROM paginas; DELETE FROM redirecciones; DELETE FROM ajustes;
-		INSERT INTO libros_busqueda(libros_busqueda) VALUES ('rebuild');
-	`);
+const clave = (titulo: string, autor: string, editorial: string, anio: string | number | null): string =>
+	[titulo, autor, editorial, anio ?? ''].map((x) => String(x).replace(/\s+/g, ' ').trim().toLowerCase()).join('\u0001');
+
+const anioDe = (texto: string): number | null => {
+	const n = Number.parseInt(texto, 10);
+	return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-const importar = async (): Promise<void> => {
+type Genero = { clave: string; genero: string; subgenero: string | null; subgenero2: string | null };
+
+/** Los géneros investigados (30/12/2026). Uno que no esté en el vocabulario corta la migración antes de escribir. */
+const leerGeneros = (): Genero[] => {
+	const [cabecera, ...filas] = leerCsv(leer('bds', 'generos.csv').replace(/^\uFEFF/, ''));
+	const esperada = 'Titulo,Autor,Editorial,Anio,Genero,Subgenero,Subgenero2,Confianza,Fuente';
+	if (cabecera.join(',') !== esperada) throw new Error(`generos.csv: cabecera inesperada: ${cabecera.join(',')}`);
+	return filas.map(([titulo, autor, editorial, anio, genero, subgenero, subgenero2], i) => {
+		const v = validarClasificacion(genero, subgenero, subgenero2);
+		if (!v.ok) throw new Error(`generos.csv, fila ${i + 2} («${titulo}»): ${v.error}`);
+		if (!v.valor.genero) throw new Error(`generos.csv, fila ${i + 2} («${titulo}»): sin género`);
+		return { clave: clave(titulo, autor, editorial, anioDe(anio)), ...v.valor, genero: v.valor.genero };
+	});
+};
+
+const migrar = async (): Promise<void> => {
 	const b = abrirBase();
-	const libros = (b.prepare('SELECT COUNT(*) AS n FROM libros').get() as { n: number }).n;
-	if (libros && !reemplazar) {
-		console.error(`La base ya tiene ${libros} libros. Para importar de nuevo: node scripts/importar-legado.ts --reemplazar`);
-		process.exit(1);
+	const marca = (b.prepare("SELECT valor FROM meta WHERE clave = 'legado_migrado'").get() as { valor: string } | undefined)?.valor;
+	const generos = leerGeneros();
+
+	if (marca) {
+		const puestos = ponerGeneros(b, generos);
+		console.log(`El legado ya se migró (${marca}). Géneros puestos ahora: ${puestos}.`);
+		return;
 	}
 
 	// Los archivos primero (sharp es asincrónico); después, todo lo demás en una transacción.
@@ -202,59 +228,74 @@ const importar = async (): Promise<void> => {
 		const archivo = buscarArchivo('Escritos', `Informe macroeconómico N ${numero}.pdf`);
 		obras.push({ tipo: 'informe', titulo, serie: SERIE_INFORMES, numero, fecha, lugar: LUGAR_INFORMES, carpeta: 'Escritos', archivo, urlVieja: `/pages/Escritos/${archivo}` });
 	}
+	const slugDeObra = (o: Obra): string => (o.tipo === 'informe' ? `informe-coyuntura-${o.numero}` : slugDe(o.titulo));
+	const yaEsta = b.prepare('SELECT 1 FROM obras WHERE slug = ?');
+	const nuevas = obras.filter((o) => !yaEsta.get(slugDeObra(o)));
 	const archivoDe = new Map<Obra, { id: number; minutos: number | null }>();
-	for (const o of obras) {
+	for (const o of nuevas) {
 		const ruta = enLegado('pages', o.carpeta, o.archivo);
 		const guardado = await guardarArchivo(b, readFileSync(ruta), o.archivo);
 		archivoDe.set(o, { id: guardado.id, minutos: o.carpeta === 'Escritos' ? minutosDe(ruta) : null });
 	}
 	const foto = await guardarArchivo(b, readFileSync(enLegado('img', 'foto.jpg')), 'foto.jpg');
 
-	const csv = leerCsv(readFileSync(enLegado('bds', 'Biblioteca.csv'), 'utf8').replace(/^﻿/, ''));
+	const csv = leerCsv(readFileSync(enLegado('bds', 'Biblioteca.csv'), 'utf8').replace(/^\uFEFF/, ''));
 	const [cabecera, ...filas] = csv;
 	if (cabecera.join(',') !== 'Titulo,Autor,Editorial,Anio,Pais,Prestado') throw new Error(`Cabecera inesperada: ${cabecera.join(',')}`);
 	const cv = leerCv();
+	const hechos: string[] = [];
 
 	b.transaction(() => {
-		if (reemplazar) borrarContenido(b);
-
-		const insLibro = b.prepare('INSERT INTO libros (titulo, autor, editorial, anio, pais) VALUES (?, ?, ?, ?, ?)');
-		const insPrestamo = b.prepare("INSERT INTO prestamos (libro_id, a_quien, desde, nota) VALUES (?, '', NULL, 'Prestado según el sitio anterior: falta anotar a quién y desde cuándo')");
-		let prestados = 0;
-		for (const [titulo, autor, editorial, anio, pais, prestado] of filas) {
-			const n = Number.parseInt(anio, 10);
-			const id = insLibro.run(titulo.trim(), autor.trim(), editorial.trim(), Number.isFinite(n) && n > 0 ? n : null, pais.trim()).lastInsertRowid;
-			if (/^s[ií]/i.test(prestado.trim())) { insPrestamo.run(id); prestados++; }
+		// La biblioteca, solo en una base sin libros.
+		const hayLibros = (b.prepare('SELECT COUNT(*) AS n FROM libros').get() as { n: number }).n > 0;
+		if (hayLibros) hechos.push('la base ya tenía libros: no se cargó ninguno');
+		else {
+			const insLibro = b.prepare('INSERT INTO libros (titulo, autor, editorial, anio, pais) VALUES (?, ?, ?, ?, ?)');
+			const insPrestamo = b.prepare("INSERT INTO prestamos (libro_id, desde, nota) VALUES (?, NULL, 'Prestado según el sitio anterior: falta anotar a quién y desde cuándo')");
+			let prestados = 0;
+			for (const [titulo, autor, editorial, anio, pais, prestado] of filas) {
+				const id = insLibro.run(titulo.trim(), autor.trim(), editorial.trim(), anioDe(anio), pais.trim()).lastInsertRowid;
+				if (/^s[ií]/i.test(prestado.trim())) { insPrestamo.run(id); prestados++; }
+			}
+			hechos.push(`${filas.length} libros (${prestados} prestados)`);
 		}
 
 		// Los informes del IIEP son colaboraciones de Hermes; lo demás, propio.
 		const insObra = b.prepare(`INSERT INTO obras (slug, tipo, titulo, serie, numero, fecha, lugar, resumen_md, archivo_id, minutos_lectura, rol)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-		const insRedir = b.prepare('INSERT OR REPLACE INTO redirecciones (desde, hacia) VALUES (?, ?)');
+		const insRedir = b.prepare('INSERT OR IGNORE INTO redirecciones (desde, hacia) VALUES (?, ?)');
 		for (const o of obras) {
-			const slug = o.tipo === 'informe' ? `informe-coyuntura-${o.numero}` : slugDe(o.titulo);
-			const { id, minutos } = archivoDe.get(o)!;
-			insObra.run(slug, o.tipo, o.titulo, o.serie || '', o.numero ?? null, o.fecha, o.lugar || '', o.resumen || '', id, minutos, o.tipo === 'informe' ? 'colaborador' : 'autor');
+			const slug = slugDeObra(o);
+			const guardado = archivoDe.get(o);
+			if (guardado) insObra.run(slug, o.tipo, o.titulo, o.serie || '', o.numero ?? null, o.fecha, o.lugar || '', o.resumen || '', guardado.id, guardado.minutos, o.tipo === 'informe' ? 'colaborador' : 'autor');
 			const destino = `/${o.tipo === 'presentacion' ? 'presentaciones' : 'escritos'}/${slug}`;
 			insRedir.run(o.urlVieja, destino + (o.carpeta === 'Escritos' ? '.pdf' : '.pptx'));
 		}
+		hechos.push(`${nuevas.length} obras nuevas (de ${obras.length})`);
 
-		const insSeccion = b.prepare('INSERT INTO cv_secciones (titulo, orden) VALUES (?, ?)');
-		const insEntrada = b.prepare('INSERT INTO cv_entradas (seccion_id, titulo, lugar, periodo, detalle_md, orden) VALUES (?, ?, ?, ?, ?, ?)');
-		// La consultoría en Ch'aska (que no estaba en el CV viejo) va primera en la experiencia.
-		const experiencia = cv.find((s) => /experiencia/i.test(s.titulo));
-		if (experiencia && !experiencia.entradas.some((e) => e.titulo === CV_CHASKA.titulo)) experiencia.entradas.unshift(CV_CHASKA);
-		cv.forEach((s, i) => {
-			const sid = insSeccion.run(s.titulo, i + 1).lastInsertRowid;
-			s.entradas.forEach((e, j) => insEntrada.run(sid, e.titulo, e.lugar, e.periodo, e.detalle, j + 1));
-		});
+		// El CV, solo si está vacío. La consultoría en Ch'aska (que no estaba en el CV viejo) va primera en la experiencia.
+		const hayCv = (b.prepare('SELECT COUNT(*) AS n FROM cv_secciones').get() as { n: number }).n > 0;
+		if (!hayCv) {
+			const insSeccion = b.prepare('INSERT INTO cv_secciones (titulo, orden) VALUES (?, ?)');
+			const insEntrada = b.prepare('INSERT INTO cv_entradas (seccion_id, titulo, lugar, periodo, detalle_md, orden) VALUES (?, ?, ?, ?, ?, ?)');
+			const experiencia = cv.find((x) => /experiencia/i.test(x.titulo));
+			if (experiencia && !experiencia.entradas.some((e) => e.titulo === CV_CHASKA.titulo)) experiencia.entradas.unshift(CV_CHASKA);
+			cv.forEach((x, i) => {
+				const sid = insSeccion.run(x.titulo, i + 1).lastInsertRowid;
+				x.entradas.forEach((e, j) => insEntrada.run(sid, e.titulo, e.lugar, e.periodo, e.detalle, j + 1));
+			});
+			hechos.push(`${cv.length} secciones del CV`);
+		}
 
-		const insPagina = b.prepare('INSERT INTO paginas (slug, titulo, cuerpo_md) VALUES (?, ?, ?)');
+		const insPagina = b.prepare('INSERT OR IGNORE INTO paginas (slug, titulo, cuerpo_md) VALUES (?, ?, ?)');
 		const insVersion = b.prepare('INSERT INTO paginas_versiones (slug, titulo, cuerpo_md) VALUES (?, ?, ?)');
-		const paginas = Object.entries(BAJADAS).map(([slug, [titulo, cuerpo]]) => [slug, titulo, cuerpo] as [string, string, string]);
-		for (const p of paginas) { insPagina.run(...p); insVersion.run(...p); }
+		let paginas = 0;
+		for (const [slug, [titulo, cuerpo]] of Object.entries(BAJADAS)) {
+			if (insPagina.run(slug, titulo, cuerpo).changes) { insVersion.run(slug, titulo, cuerpo); paginas++; }
+		}
+		hechos.push(`${paginas} páginas`);
 
-		const insAjuste = b.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?)');
+		const insAjuste = b.prepare('INSERT OR IGNORE INTO ajustes (clave, valor) VALUES (?, ?)');
 		insAjuste.run('volanta', VOLANTA);
 		insAjuste.run('foto', String(foto.id));
 		insAjuste.run('ciudad', 'Ciudad de Buenos Aires');
@@ -271,9 +312,27 @@ const importar = async (): Promise<void> => {
 			['/bds/Biblioteca.csv', '/vbiblioteca'], ['/img/foto.jpg', '/'],
 		]) insRedir.run(desde, hacia);
 
+		hechos.push(`${ponerGeneros(b, generos)} libros con género`);
+		b.prepare("INSERT INTO meta (clave, valor) VALUES ('legado_migrado', ?)").run(new Date().toISOString());
 		b.prepare("UPDATE meta SET valor = CAST(valor AS INTEGER) + 1 WHERE clave = 'version_contenido'").run();
-		console.log(`${filas.length} libros (${prestados} prestados), ${obras.length} obras, ${cv.length} secciones del CV, ${paginas.length} páginas.`);
 	})();
+	console.log(`Migrado: ${hechos.join(', ')}.`);
 };
 
-await importar();
+/** Pone el género a los libros que no tienen, buscándolos por título, autor, editorial y año. Devuelve cuántos. */
+const ponerGeneros = (b: Base, generos: Genero[]): number => {
+	const porClave = new Map(generos.map((g) => [g.clave, g]));
+	const sinGenero = b.prepare('SELECT id, titulo, autor, editorial, anio FROM libros WHERE genero IS NULL AND actualizado_en IS NULL').all() as Array<{ id: number; titulo: string; autor: string; editorial: string; anio: number | null }>;
+	const poner = b.prepare('UPDATE libros SET genero = ?, subgenero = ?, subgenero2 = ? WHERE id = ? AND genero IS NULL AND actualizado_en IS NULL');
+	let puestos = 0;
+	b.transaction(() => {
+		for (const l of sinGenero) {
+			const g = porClave.get(clave(l.titulo, l.autor, l.editorial, l.anio));
+			if (g) puestos += poner.run(g.genero, g.subgenero, g.subgenero2, l.id).changes;
+		}
+		if (puestos) b.prepare("UPDATE meta SET valor = CAST(valor AS INTEGER) + 1 WHERE clave = 'version_contenido'").run();
+	})();
+	return puestos;
+};
+
+await migrar();

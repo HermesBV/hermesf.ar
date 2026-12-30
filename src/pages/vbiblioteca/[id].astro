@@ -30,6 +30,7 @@ const pedir = c.correo ? `mailto:${c.correo}?subject=${encodeURIComponent(`vBibl
 					<dt>Editorial</dt><dd>{l.editorial || '—'}</dd>
 					<dt>Año</dt><dd class="cifra">{l.anio ?? '—'}</dd>
 					<dt>País</dt><dd>{l.pais || '—'}</dd>
+					{l.genero && <><dt>Género</dt><dd><a href={enlaceVbiblio(`?genero=${encodeURIComponent(l.genero)}`)}>{l.genero}</a>{l.subgenero && ` · ${[l.subgenero, l.subgenero2].filter(Boolean).join(', ')}`}</dd></>}
 					<dt>Estado</dt><dd>{l.prestado ? <span class="estado estado--prestado">Prestado</span> : <span class="estado estado--casa">En casa</span>}</dd>
 				</dl>
 				{pedir && (

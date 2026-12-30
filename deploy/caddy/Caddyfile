@@ -15,12 +15,12 @@
 	@metodos not method GET HEAD POST OPTIONS
 	respond @metodos 405
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
-	# Los formularios de subida (escritos, imágenes, Excel) admiten hasta 46 MB (un archivo de 45 MB); el resto, 1 MB.
-	@subidas path /panel/escritos /panel/escritos/* /panel/archivos /panel/contenido /panel/biblioteca/importar
+	# Los formularios de subida (escritos, imágenes, la foto) admiten hasta 46 MB (un archivo de 45 MB); el resto, 1 MB.
+	@subidas path /panel/escritos /panel/escritos/* /panel/archivos /panel/contenido
 	request_body @subidas {
 		max_size 46MB
 	}
-	@resto not path /panel/escritos /panel/escritos/* /panel/archivos /panel/contenido /panel/biblioteca/importar
+	@resto not path /panel/escritos /panel/escritos/* /panel/archivos /panel/contenido
 	request_body @resto {
 		max_size 1MB
 	}

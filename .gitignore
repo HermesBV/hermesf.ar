@@ -38,6 +38,7 @@ desktop.ini
 /legado/bds/*
 !/legado/bds/
 !/legado/bds/Biblioteca.csv
+!/legado/bds/generos.csv
 
 # v2: dependencias, compilado y datos locales (la base y los archivos nunca van a git)
 node_modules/

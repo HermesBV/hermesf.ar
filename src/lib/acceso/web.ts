@@ -40,7 +40,6 @@ export const esAdmin = (u: UsuarioActivo | null): boolean => u?.rol === 'admin';
 export const PERMISOS = {
 	verPrestamos: 'Préstamos',
 	editarLibros: 'Biblioteca',
-	importarExcel: 'Importar el Excel',
 	editarContenido: 'Contenido y escritos',
 	gestionarPersonas: 'Personas (solo el admin)',
 	verRegistro: 'El registro de accesos (solo el admin)',

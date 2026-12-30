@@ -10,7 +10,7 @@ type Entrada = { cuerpo: string; tipo: string; etag: string };
 const paginas = new Map<string, Entrada>();
 const MAX_ENTRADAS = 400;
 /** Los parámetros que cambian lo que muestra cada página; los demás no cuentan para la caché. */
-const PARAMETROS: Record<string, string[]> = { '/vbiblioteca': ['q', 'pais', 'decada', 'estado', 'orden', 'dir', 'modo', 'color'] };
+const PARAMETROS: Record<string, string[]> = { '/vbiblioteca': ['q', 'pais', 'genero', 'decada', 'estado', 'orden', 'dir', 'modo', 'color'] };
 
 avisarAlCambiar(() => paginas.clear());
 

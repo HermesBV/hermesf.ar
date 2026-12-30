@@ -1,7 +1,7 @@
 /**
- * Los textos que dictó Hermes (28/12/2026), en un solo lugar: los usan la importación del sitio viejo
- * (scripts/importar-legado.ts) y la actualización de una base que ya existe (scripts/aplicar-cambios-2812.ts). Hermes
- * los puede cambiar después desde el panel. Las directrices: docs/directrices-hermes.md.
+ * Los textos que dictó Hermes (28/12/2026), en un solo lugar: los usa la migración del sitio viejo
+ * (scripts/migrar-legado.ts). Hermes los puede cambiar después desde el panel. Las directrices:
+ * docs/directrices-hermes.md.
  */
 
 /** La descripción del inicio, textual. */

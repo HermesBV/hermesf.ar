@@ -16,7 +16,7 @@ if (Astro.request.method === 'POST') {
 	const f = await formularioPanel(Astro, 'editarContenido');
 	if (f instanceof Response) return f;
 	if (f.get('accion') === 'borrar') {
-		if (borrarObra(id)) return despuesDe('/panel/escritos', 'Borrado. El archivo sigue guardado por si lo volvés a subir.');
+		if (borrarObra(id)) return despuesDe('/panel/escritos', 'Borrado, con su archivo.');
 		error = 'Esa obra ya no estaba.';
 	} else {
 		const d = validarObra(f);

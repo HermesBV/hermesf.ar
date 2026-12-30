@@ -15,7 +15,6 @@ import type { UsuarioActivo } from './tipos.ts';
 export const CASILLAS_WEB = [
 	['editarLibros', 'Biblioteca'],
 	['verPrestamos', 'Préstamos'],
-	['importarExcel', 'Importar el Excel de la biblioteca'],
 	['editarContenido', 'Contenido y escritos'],
 ] as const;
 
