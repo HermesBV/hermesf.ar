@@ -3,9 +3,9 @@
 ## Project Overview
 
 The personal website of Hermes Fernández, version 2: an Astro site in server mode (Node adapter) backed by SQLite, with
-a private panel. The previous Quarto site lives in `legado/` and is only the source for the one-time migration
-`scripts/migrar-legado.ts`; it is deleted once production is migrated (`docs/despliegue/receta.md`). Books are added
-and edited only from the panel: there is no spreadsheet importer.
+a private panel. The previous Quarto site still lives on GitHub Pages and in `main`; its content was migrated to the
+production database once, on 30/12/2026 (the migration is in git history). Books are added and edited only from the
+panel: there is no spreadsheet importer.
 
 All content (pages, CV, writings, library) lives in the database, not in the repo: edits from the panel show up on the
 next request because every write bumps `meta.version_contenido` and clears the in-memory page cache.
@@ -35,7 +35,8 @@ half-done, the alerts). Update it first when Hermes asks for something new.
 
 ## Local Commands
 
-- `npm install`, then `npm run migrar:legado` (once, on an empty base) and `npm run admin:invitar`.
+- `npm install`, then `npm run admin:invitar`. The local base starts empty; for real content, copy a production
+  backup into `datos/` (`deploy/bajar-respaldos.sh`).
 - `npm run dev` (http://localhost:4321) or `npm run build && npm start`.
 - `npm run test:todo` builds and runs every suite.
 
@@ -63,5 +64,5 @@ What counts as leftovers:
 - code, tests, permissions, routes and docs of a feature that was removed;
 - duplicated files, temporary files, commented-out code and docs that describe something that no longer exists.
 
-Before deleting, check what uses it (`git grep`). If something is still needed for a pending step (for example
-`legado/` until production is migrated), leave it and write the removal as a step in `docs/despliegue/receta.md`.
+Before deleting, check what uses it (`git grep`). If something is still needed for a pending step (as `legado/` was
+until production was migrated), leave it and write the removal as a step in `docs/despliegue/receta.md`.

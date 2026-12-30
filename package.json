@@ -13,7 +13,6 @@
 		"start": "node ./dist/server/entry.mjs",
 		"test": "vitest run",
 		"test:todo": "npm run build && vitest run",
-		"migrar:legado": "node scripts/migrar-legado.ts",
 		"admin:invitar": "node scripts/invitar-admin.ts",
 		"informes": "node scripts/informes.ts",
 		"informes:ver": "node scripts/informes.ts --ver",

@@ -45,8 +45,8 @@ habilita y arranca los timers nuevos y reinicia los que cambiaron. Volver a una 
 | Desarrollo | `v2` (después, `main`) | la PC (`npm run dev`) | `http://localhost:4321` |
 | Producción | `v2` hasta que Hermes diga mezclar en `main` | el VPS | `https://hermesf.ar`; la vBiblioteca, en `https://viblio.hermesf.ar` (§4.8) |
 
-**El sitio viejo** (Quarto) sigue en `https://hermesbv.github.io/hermesf.ar/` y no se toca. **`hermesf.ar` todavía no
-está registrado** (al 28/12/2026, NIC Argentina no lo tiene): no hay un sitio anterior en ese dominio que reemplazar.
+**El sitio viejo** (Quarto) sigue en `https://hermesbv.github.io/hermesf.ar/` y no se toca. `hermesf.ar` anda desde
+el 30/12/2026, con la v2.
 
 ## 2. Requisitos
 
@@ -203,37 +203,12 @@ de ERP-H, que pelearía por los puertos 80 y 443). ERP-H se levanta con `docker 
    ```
    sudo pide la contraseña de Hermes. La publicación pone las unidades de systemd (y habilita los timers) y termina con
    «Listo: <commit> en el aire» y la prueba de humo en verde. La base nace vacía.
-3. **Migrar el sitio viejo (una sola vez) y traer los informes nuevos**, en el VPS:
+3. **El contenido.** La migración del sitio viejo se hizo una sola vez, el 30/12/2026 (553 libros, 27 préstamos, 396
+   géneros, el CV, los escritos y las presentaciones), y se sacó del repo. **Un VPS nuevo no migra: restaura un
+   respaldo** (§9, «Restaurar en un VPS nuevo»). Después, los informes que falten:
    ```
-   ssh h-vps
-   sudo systemctl start hermesfar-respaldo.service      # un respaldo justo antes, para la vuelta atrás
-   sudo ls /var/backups/hermesfar | tail -1             # anotar su nombre: hermesfar-AAAAMMDDTHHMMSSZ
-   cd /opt/hermesfar/actual
-   sudo -u hermesfar HERMESFAR_DATOS=/var/lib/hermesfar node scripts/migrar-legado.ts
    sudo -u hermesfar bash -c 'set -a; . /etc/hermesfar/env; HERMESFAR_DATOS=/var/lib/hermesfar node scripts/informes.ts'
    ```
-   - **La migración** trae los 553 libros de `legado/bds/Biblioteca.csv` con sus 27 préstamos (sin nombre: el sitio
-     viejo no lo tenía), el género de cada libro (`legado/bds/generos.csv`), el CV (con la consultoría en Ch'aska), los
-     escritos, los informes del 1 al 16, las presentaciones, la foto, los textos y las redirecciones. Tiene que decir
-     «Migrado: 553 libros (27 prestados), 22 obras nuevas (de 22), 5 secciones del CV, 5 páginas, N libros con
-     género.», con N igual a las filas de `generos.csv`.
-   - **Repetirla no duplica nada:** la segunda vez dice «El legado ya se migró (…). Géneros puestos ahora: 0.». Una base
-     que ya tenía libros no recibe ninguno; solo se completan los géneros que falten.
-   - **El scraper** trae del IIEP los informes que falten (del 17 en adelante).
-
-   El sitio los muestra enseguida: la caché nota el cambio de la base.
-
-   **Vuelta atrás de la migración** (si dijo otra cosa o el sitio quedó mal), con el respaldo anotado:
-   ```
-   sudo systemctl stop hermesfar
-   sudo mv /var/lib/hermesfar/hermesfar.db /var/lib/hermesfar/hermesfar.db.migrada
-   sudo rm -f /var/lib/hermesfar/hermesfar.db-wal /var/lib/hermesfar/hermesfar.db-shm
-   sudo cp /var/backups/hermesfar/hermesfar-AAAAMMDDTHHMMSSZ/hermesfar.db /var/lib/hermesfar/
-   sudo chown hermesfar:hermesfar /var/lib/hermesfar/hermesfar.db
-   sudo systemctl start hermesfar
-   ```
-   La base vuelve a como estaba antes de migrar. Los archivos que la migración guardó en `media/` quedan, pero sin obra
-   no se sirven a nadie. La base migrada queda aparte, en `hermesfar.db.migrada`.
 4. **La primera cuenta (Hermes):**
    ```
    sudo -u hermesfar bash -c 'set -a; . /etc/hermesfar/env; HERMESFAR_DATOS=/var/lib/hermesfar node scripts/invitar-admin.ts'
@@ -244,10 +219,6 @@ de ERP-H, que pelearía por los puertos 80 y 443). ERP-H se levanta con `docker 
 5. **Las alertas:** `sudo -u hermesfar bash -c 'set -a; . /etc/hermesfar/env; HERMESFAR_DATOS=/var/lib/hermesfar node scripts/alertar.ts --probar'`.
    Tiene que llegar «Prueba de alertas» por cada canal configurado (§3, `docs/alertas.md`).
 6. **Verificación en vivo** (§7).
-7. **Después de migrar y verificar, se saca el legado del repo** (en la PC, por PR contra `v2`; no se toca el VPS):
-   `legado/`, `scripts/migrar-legado.ts`, `tests/migrar-legado.test.ts`, el script `migrar:legado` de `package.json`
-   las líneas de Quarto y de `legado/` del `.gitignore`, y las menciones en `README.md` y `AGENTS.md`. Antes, `git grep legado` para ver qué más lo nombra. Queda en el
-   historial de git. Es la directriz de limpieza de `docs/directrices-hermes.md` («El repo»).
 
 ## 6. Publicar una versión nueva
 

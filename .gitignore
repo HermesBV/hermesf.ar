@@ -1,15 +1,3 @@
-# Quarto local/cache and generated site output
-/.quarto/
-**/*.quarto_ipynb
-/_site/
-
-# Python/local environments and caches
-/.venv/
-/venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-
 # Local environment files and credentials
 .env
 .env.*
@@ -32,13 +20,6 @@ desktop.ini
 
 # Office temporary files
 ~$*
-
-# Library source data and helper scripts (sitio Quarto, en legado/).
-# The public site only needs the generated CSV.
-/legado/bds/*
-!/legado/bds/
-!/legado/bds/Biblioteca.csv
-!/legado/bds/generos.csv
 
 # v2: dependencias, compilado y datos locales (la base y los archivos nunca van a git)
 node_modules/

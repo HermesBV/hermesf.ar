@@ -245,13 +245,6 @@ describe('el orden de la vBiblioteca', () => {
 });
 
 describe('los textos de Hermes', () => {
-	it('la importación y la actualización usan la descripción y las palabras clave que dictó', async () => {
-		const { DESCRIPCION, VOLANTA, CV_CHASKA } = await import('../src/lib/textos-hermes.ts');
-		expect(DESCRIPCION).toBe("Consultoría de Ciberseguridad en Ch'aska y Coordinador de Datos del área Macro del IIEP (FCE-UBA)");
-		expect(VOLANTA.endsWith('Datos · Ciberseguridad')).toBe(true);
-		expect(CV_CHASKA).toMatchObject({ titulo: 'Consultoría en Ciberseguridad', lugar: "Ch'aska" });
-	});
-
 	it('el último escrito es siempre propio y las colaboraciones se marcan', () => {
 		const ins = db().prepare("INSERT INTO obras (slug, tipo, rol, titulo, fecha) VALUES (?, ?, ?, ?, ?)");
 		ins.run('propio-viejo', 'escrito', 'autor', 'Un escrito propio', '2025');
