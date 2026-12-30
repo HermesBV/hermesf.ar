@@ -7,7 +7,7 @@
 import { nombresPrestatarios, sugerencias, type DatosLibro } from '../../lib/biblioteca.ts';
 import { GENEROS, NOMBRES_GENEROS } from '../../lib/generos.ts';
 
-interface Props { libro?: Partial<DatosLibro>; conPrestamo?: boolean; conNotas?: boolean }
+interface Props { libro?: Partial<Record<keyof DatosLibro, string | number | null>>; conPrestamo?: boolean; conNotas?: boolean }
 const { libro = {}, conPrestamo = false, conNotas = false } = Astro.props;
 ---
 <label class="campo"><span>Título</span><input class="entrada" name="titulo" required maxlength="300" value={libro.titulo ?? ''}></label>
@@ -15,12 +15,12 @@ const { libro = {}, conPrestamo = false, conNotas = false } = Astro.props;
 <label class="campo campo--mitad"><span>Editorial</span><input class="entrada" name="editorial" maxlength="200" list="editoriales" value={libro.editorial ?? ''}></label>
 <label class="campo campo--tercio"><span>Año</span><input class="entrada" name="anio" inputmode="numeric" pattern="\d{4}" maxlength="4" value={libro.anio ?? ''}></label>
 <label class="campo campo--tercio"><span>País</span><input class="entrada" name="pais" maxlength="80" list="paises" value={libro.pais ?? ''}></label>
-<label class="campo campo--tercio"><span>Género</span><select class="entrada" name="genero">
+<label class="campo campo--tercio"><span>Género</span><select class="entrada" name="genero" data-genero>
 	<option value="">Sin género</option>
 	{NOMBRES_GENEROS.map((g) => <option selected={libro.genero === g}>{g}</option>)}
 </select></label>
 {(['subgenero', 'subgenero2'] as const).map((campo, i) => (
-	<label class="campo campo--tercio"><span>{i === 0 ? 'Subgénero' : 'Otro subgénero'}</span><select class="entrada" name={campo}>
+	<label class="campo campo--tercio"><span>{i === 0 ? 'Subgénero' : 'Otro subgénero'}</span><select class="entrada" name={campo} data-subgenero>
 		<option value="">{i === 0 ? 'Sin subgénero' : 'Ninguno'}</option>
 		{NOMBRES_GENEROS.map((g) => <optgroup label={g}>{GENEROS[g].map((s) => <option selected={libro.genero === g && libro[campo] === s}>{s}</option>)}</optgroup>)}
 	</select></label>

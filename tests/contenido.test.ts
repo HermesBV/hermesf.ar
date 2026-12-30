@@ -56,7 +56,8 @@ describe('la biblioteca desde el panel', () => {
 		expect(prestar(id, 'Otra persona', null, '', HERMES).ok).toBe(false);
 		expect(editarPrestamo(p.valor, 'Martín G.', '2026-11-03', null)).toBe(true);
 		expect(libroPanel(id)?.prestamo).toMatchObject({ a_quien: 'Martín G.', nota: 'lo pidió para la facu' });
-		expect(nombresPrestatarios()).toEqual(['Martín', 'Martín G.']);
+		// «Martín» quedó sin préstamos al corregir el nombre: se saca.
+		expect(nombresPrestatarios()).toEqual(['Martín G.']);
 		expect(editarPrestamo(p.valor, '   ', null, null)).toBe(false);
 		expect(libros()[0].prestado).toBe(true);
 		expect(devolver(p.valor)).toBe(true);
@@ -96,7 +97,13 @@ describe('las personas a las que se les presta', () => {
 		if (!p.ok) throw new Error(p.error);
 		expect(editarPrestamo(p.valor, 'Ana Pérez', '2026-12-01', null, HERMES)).toBe(true);
 		expect(libroPanel(a)?.prestamo?.a_quien).toBe('Ana Pérez');
-		expect(prestatarios().map((q) => q.nombre)).toEqual(['Ana Pérez', 'Ana']);
+		// «Ana» quedó sin préstamos (era un error de tipeo): se saca.
+		expect(prestatarios().map((q) => q.nombre)).toEqual(['Ana Pérez']);
+		// Las mayúsculas con tilde no hacen otra persona.
+		const b = prestar(libroNuevo('Dos'), 'Álvaro', null, '', HERMES);
+		if (!b.ok) throw new Error(b.error);
+		expect(prestar(libroNuevo('Tres'), 'ÁLVARO', null, '', HERMES).ok).toBe(true);
+		expect(prestatarios().map((q) => q.nombre)).toEqual(['Álvaro', 'Ana Pérez']);
 	});
 
 	it('lista los nombres parecidos sin unirlos, y unir pasa los préstamos a la elegida', () => {
@@ -139,7 +146,8 @@ describe('las personas a las que se les presta', () => {
 		for (const ruta of ['src/lib/biblioteca.ts', 'src/lib/acceso/registro.ts', 'scripts/vigilar.ts', 'scripts/respaldo.ts']) {
 			const codigo = readFileSync(ruta, 'utf8');
 			expect(codigo).not.toMatch(/DELETE FROM prestamos/i);
-			expect(codigo.match(/DELETE FROM prestatarios/gi)?.length ?? 0).toBeLessThanOrEqual(ruta === 'src/lib/biblioteca.ts' ? 1 : 0);
+			// En biblioteca.ts, solo al unir dos personas y al sacar una que quedó sin ningún préstamo.
+			expect(codigo.match(/DELETE FROM prestatarios/gi)?.length ?? 0).toBeLessThanOrEqual(ruta === 'src/lib/biblioteca.ts' ? 2 : 0);
 		}
 	});
 });

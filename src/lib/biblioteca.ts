@@ -55,8 +55,8 @@ export const hoy = (): string => new Date(Date.now() - 3 * 3600 * 1000).toISOStr
 
 // --- Lectura --------------------------------------------------------------------------------------------------
 
-const SELECT_PRESTAMO = `SELECT p.id, p.libro_id, p.prestatario_id, COALESCE(q.nombre, '') AS a_quien, p.desde, p.hasta, p.nota
-	FROM prestamos p LEFT JOIN prestatarios q ON q.id = p.prestatario_id`;
+const CAMPOS_PRESTAMO = "p.id, p.libro_id, p.prestatario_id, COALESCE(q.nombre, '') AS a_quien, p.desde, p.hasta, p.nota";
+const SELECT_PRESTAMO = `SELECT ${CAMPOS_PRESTAMO} FROM prestamos p LEFT JOIN prestatarios q ON q.id = p.prestatario_id`;
 
 const prestamoAbierto = (id: number): Prestamo | null =>
 	(db().prepare(`${SELECT_PRESTAMO} WHERE p.libro_id = ? AND p.hasta IS NULL`).get(id) as Prestamo | undefined) ?? null;
@@ -84,8 +84,7 @@ export const buscarLibros = (q: string, opciones: { borrados?: boolean; limite?:
 export type PrestamoListado = Prestamo & { titulo: string; autor: string };
 
 export const prestamosAbiertos = (): PrestamoListado[] =>
-	db().prepare(`SELECT p.id, p.libro_id, p.prestatario_id, COALESCE(q.nombre, '') AS a_quien, p.desde, p.hasta, p.nota, l.titulo, l.autor
-		FROM prestamos p JOIN libros l ON l.id = p.libro_id LEFT JOIN prestatarios q ON q.id = p.prestatario_id
+	db().prepare(`SELECT ${CAMPOS_PRESTAMO}, l.titulo, l.autor FROM prestamos p JOIN libros l ON l.id = p.libro_id LEFT JOIN prestatarios q ON q.id = p.prestatario_id
 		WHERE p.hasta IS NULL AND l.borrado_en IS NULL ORDER BY p.prestatario_id IS NULL DESC, p.desde DESC, l.titulo`).all() as PrestamoListado[];
 
 /** Los valores que ya existen, para sugerir al cargar (autores, editoriales, países). */
@@ -98,13 +97,31 @@ export const ultimosCargados = (dias = 31): number =>
 // --- Escritura ------------------------------------------------------------------------------------------------
 
 /** Un nombre como se guarda: sin espacios de más, hasta 120 caracteres. */
-export const limpiarNombre = (nombre: string): string => nombre.replace(/\s+/g, ' ').trim().slice(0, 120);
+export const limpiarNombre = (nombre: string): string => texto(nombre, 120);
 
-/** La persona con ese nombre (sin distinguir mayúsculas); si no está, la crea. Adentro de una transacción. */
-const prestatarioPara = (b: Base, nombre: string, usuarioId: number | null): number => {
-	const existente = b.prepare('SELECT id FROM prestatarios WHERE nombre = ?').get(nombre) as { id: number } | undefined;
-	if (existente) return existente.id;
-	return Number(b.prepare('INSERT INTO prestatarios (nombre, creado_por) VALUES (?, ?)').run(nombre, usuarioId).lastInsertRowid);
+/** La forma de comparar nombres: sin espacios de más y sin distinguir mayúsculas, también las con tilde («Álvaro»). */
+const comoNombre = (nombre: string): string => limpiarNombre(nombre).toLocaleLowerCase('es');
+
+/**
+ * La persona con ese nombre, sin distinguir mayúsculas (SQLite solo las distingue en ASCII: la comparación se hace
+ * acá). Son pocas: se recorren todas. `salvo` deja afuera a una (para renombrar).
+ */
+const prestatarioLlamado = (b: Base, nombre: string, salvo = 0): number | null => {
+	const buscado = comoNombre(nombre);
+	const filas = b.prepare('SELECT id, nombre FROM prestatarios WHERE id <> ?').all(salvo) as Array<{ id: number; nombre: string }>;
+	return filas.find((f) => comoNombre(f.nombre) === buscado)?.id ?? null;
+};
+
+/** La persona con ese nombre; si no está, la crea. Adentro de una transacción. */
+const prestatarioPara = (b: Base, nombre: string, usuarioId: number | null): number =>
+	prestatarioLlamado(b, nombre) ?? Number(b.prepare('INSERT INTO prestatarios (nombre, creado_por) VALUES (?, ?)').run(nombre, usuarioId).lastInsertRowid);
+
+/**
+ * Una persona que quedó sin ningún préstamo porque se corrigió el nombre en el único que tenía (un error de tipeo) se
+ * saca: no tiene historial que guardar. Las que tienen préstamos no se borran nunca.
+ */
+const sacarSiQuedoVacio = (b: Base, id: number | null): void => {
+	if (id) b.prepare('DELETE FROM prestatarios WHERE id = ? AND NOT EXISTS (SELECT 1 FROM prestamos WHERE prestatario_id = ?)').run(id, id);
 };
 
 /** Carga un libro. Sin género, queda sin clasificar. */
@@ -144,10 +161,12 @@ export const editarPrestamo = (prestamoId: number, aQuien: string, desde: string
 	const quien = limpiarNombre(aQuien);
 	if (!quien) return false;
 	return escribirContenido((b) => {
-		const abierto = b.prepare('SELECT 1 FROM prestamos WHERE id = ? AND hasta IS NULL').get(prestamoId);
+		const abierto = b.prepare('SELECT prestatario_id FROM prestamos WHERE id = ? AND hasta IS NULL').get(prestamoId) as { prestatario_id: number | null } | undefined;
 		if (!abierto) return false;
-		return b.prepare('UPDATE prestamos SET prestatario_id = ?, desde = ?, nota = COALESCE(?, nota) WHERE id = ? AND hasta IS NULL')
+		const cambio = b.prepare('UPDATE prestamos SET prestatario_id = ?, desde = ?, nota = COALESCE(?, nota) WHERE id = ? AND hasta IS NULL')
 			.run(prestatarioPara(b, quien, usuarioId), desde, nota === null ? null : nota.trim().slice(0, 300), prestamoId).changes === 1;
+		sacarSiQuedoVacio(b, abierto.prestatario_id);
+		return cambio;
 	});
 };
 
@@ -197,7 +216,7 @@ export const historialDe = (prestatarioId: number): PrestamoDePersona[] =>
 export const editarPrestatario = (id: number, nombreCrudo: string, notaCruda: string): Resultado<void> => {
 	const nombre = limpiarNombre(nombreCrudo);
 	if (!nombre) return { ok: false, error: 'El nombre no puede quedar vacío.' };
-	const otra = db().prepare('SELECT id FROM prestatarios WHERE nombre = ? AND id <> ?').get(nombre, id);
+	const otra = prestatarioLlamado(db(), nombre, id);
 	if (otra) return { ok: false, error: `Ya hay otra persona que se llama «${nombre}». Si son la misma, unilas.` };
 	const cambio = escribirContenido((b) => b.prepare('UPDATE prestatarios SET nombre = ?, nota = ? WHERE id = ?').run(nombre, notaCruda.trim().slice(0, 500), id).changes);
 	return cambio === 1 ? { ok: true, valor: undefined } : { ok: false, error: 'Esa persona no está.' };
@@ -238,10 +257,11 @@ const distancia = (a: string, b: string): number => {
 export const nombresParecidos = (lista: Array<{ id: number; nombre: string }> = prestatarios()): Array<[{ id: number; nombre: string }, { id: number; nombre: string }]> => {
 	const llave = (n: string): string => normalizar(n).replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
 	const pares: Array<[{ id: number; nombre: string }, { id: number; nombre: string }]> = [];
+	const llaves = lista.map((x) => llave(x.nombre));
 	for (let i = 0; i < lista.length; i++) {
 		for (let j = i + 1; j < lista.length; j++) {
-			const a = llave(lista[i].nombre);
-			const b = llave(lista[j].nombre);
+			const a = llaves[i];
+			const b = llaves[j];
 			if (!a || !b) continue;
 			const prefijo = a.length !== b.length && (b.startsWith(`${a} `) || a.startsWith(`${b} `));
 			const tope = Math.min(a.length, b.length) >= 8 ? 2 : 1;

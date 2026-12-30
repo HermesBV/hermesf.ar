@@ -10,8 +10,9 @@
  * - la primera corrida deja la marca `legado_migrado` en `meta`; con la marca, solo completa los géneros que falten;
  * - los libros entran solo si la base no tiene ninguno (ni borrado), así una base con libros no se toca;
  * - las obras, las páginas, los ajustes y las redirecciones entran si no estaban; el CV, si está vacío;
- * - el género se pone solo en los libros que no tienen (NULL): lo que Hermes cambió desde el panel queda; los que no
- *   están en generos.csv (los dudosos, docs/biblioteca-generos-pendientes.md) quedan en NULL, para el panel;
+ * - el género se pone solo en los libros sin género (NULL) que nadie editó desde el panel: lo que Hermes cambió, o dejó
+ *   «Sin género» a propósito, queda; los que no están en generos.csv (los dudosos y los sin investigar,
+ *   docs/biblioteca-generos-pendientes.md) quedan en NULL, para el panel;
  * - los archivos se guardan una sola vez, por su sha256.
  *
  * Lo que no estaba en la página vieja y se suma acá (los informes 13 a 16 y la presentación de la UCA) lleva la fecha
@@ -321,8 +322,8 @@ const migrar = async (): Promise<void> => {
 /** Pone el género a los libros que no tienen, buscándolos por título, autor, editorial y año. Devuelve cuántos. */
 const ponerGeneros = (b: Base, generos: Genero[]): number => {
 	const porClave = new Map(generos.map((g) => [g.clave, g]));
-	const sinGenero = b.prepare('SELECT id, titulo, autor, editorial, anio FROM libros WHERE genero IS NULL').all() as Array<{ id: number; titulo: string; autor: string; editorial: string; anio: number | null }>;
-	const poner = b.prepare('UPDATE libros SET genero = ?, subgenero = ?, subgenero2 = ? WHERE id = ? AND genero IS NULL');
+	const sinGenero = b.prepare('SELECT id, titulo, autor, editorial, anio FROM libros WHERE genero IS NULL AND actualizado_en IS NULL').all() as Array<{ id: number; titulo: string; autor: string; editorial: string; anio: number | null }>;
+	const poner = b.prepare('UPDATE libros SET genero = ?, subgenero = ?, subgenero2 = ? WHERE id = ? AND genero IS NULL AND actualizado_en IS NULL');
 	let puestos = 0;
 	b.transaction(() => {
 		for (const l of sinGenero) {

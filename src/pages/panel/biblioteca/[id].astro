@@ -13,6 +13,8 @@ if (!puede(u, 'editarLibros')) return noPermitido();
 const id = /^\d{1,7}$/.test(Astro.params.id || '') ? Number(Astro.params.id) : 0;
 const aqui = `/panel/biblioteca/${id}`;
 let error = '';
+/** Lo que se escribió, para no perderlo si algo no valida. */
+let escrito: Record<string, string> | undefined;
 
 if (Astro.request.method === 'POST') {
 	const f = await formularioPanel(Astro, 'editarLibros');
@@ -22,6 +24,7 @@ if (Astro.request.method === 'POST') {
 		const d = validarLibro(f);
 		if (d.ok && editarLibro(id, d.valor, u.id)) return despuesDe(aqui, 'Guardado.');
 		error = d.ok ? 'No se pudo guardar: el libro no está o fue borrado.' : d.error;
+		if (!d.ok) escrito = Object.fromEntries(['titulo', 'autor', 'editorial', 'anio', 'pais', 'notas', 'genero', 'subgenero', 'subgenero2'].map((k) => [k, String(f.get(k) ?? '')]));
 	} else if (['prestar', 'editar-prestamo', 'volvio'].includes(String(accion)) && !puede(u, 'verPrestamos')) {
 		// A quién se prestó cada libro es de la casilla Préstamos, no de la de Biblioteca.
 		return noPermitido();
@@ -64,7 +67,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 			<h2 class="caja__titulo">Datos</h2>
 			<form method="post" class="formulario">
 				<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="editar">
-				<CamposLibro libro={l} conNotas />
+				<CamposLibro libro={escrito ? { ...l, ...escrito, anio: escrito.anio ? Number(escrito.anio) || null : null } : l} conNotas />
 				<div class="formulario__acciones"><button class="boton" type="submit" disabled={!!l.borrado_en}>Guardar</button></div>
 			</form>
 			<p class="caja__nota">Cargado el {fechaCorta(l.creado_en)}{l.actualizado_en && ` · última edición el ${fechaCorta(l.actualizado_en)}`}</p>

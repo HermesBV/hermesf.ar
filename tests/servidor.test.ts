@@ -264,6 +264,10 @@ describe('el género de los libros', () => {
 		const datos = { _token: editor.token, accion: 'editar', titulo: 'Rayuela', autor: 'Cortázar, J.', editorial: 'Sudamericana', anio: '1963', pais: 'Argentina' };
 		const mal = await (await pedir(`/panel/biblioteca/${id}`, { ...formulario({ ...datos, genero: 'Literatura', subgenero: 'Macroeconomía' }), como: editor })).text();
 		expect(mal).toContain('no es un subgénero de Literatura');
+		// Al cargar uno nuevo, lo escrito no se pierde.
+		const nuevo = await (await pedir('/panel/biblioteca', { ...formulario({ _token: editor.token, accion: 'crear', titulo: 'Un título que no se pierde', genero: 'Economía', subgenero: 'Novela' }), como: editor })).text();
+		expect(nuevo).toContain('no es un subgénero de Economía');
+		expect(nuevo).toContain('value="Un título que no se pierde"');
 		const r = await pedir(`/panel/biblioteca/${id}`, { ...formulario({ ...datos, genero: 'Literatura', subgenero: 'Novela', subgenero2: 'Fantástico y terror' }), como: editor });
 		expect(r.status).toBe(303);
 		expect(db().prepare('SELECT genero, subgenero, subgenero2 FROM libros WHERE id = ?').get(id)).toEqual({ genero: 'Literatura', subgenero: 'Novela', subgenero2: 'Fantástico y terror' });

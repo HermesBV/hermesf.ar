@@ -10,6 +10,8 @@ import { claseColor } from '../../../lib/lomos.ts';
 const u = Astro.locals.usuario!;
 if (!puede(u, 'editarLibros')) return noPermitido();
 let error = '';
+/** Lo que se escribió, para no perderlo si algo no valida. */
+let escrito: Record<string, string> | undefined;
 
 if (Astro.request.method === 'POST') {
 	const f = await formularioPanel(Astro, 'editarLibros');
@@ -21,6 +23,7 @@ if (Astro.request.method === 'POST') {
 			return despuesDe(f.get('otro') ? '/panel/biblioteca?otro=1' : '/panel/biblioteca', `Agregado: «${d.valor.titulo}». Ya se ve en el estante.`);
 		}
 		error = d.error;
+		escrito = Object.fromEntries(['titulo', 'autor', 'editorial', 'anio', 'pais', 'genero', 'subgenero', 'subgenero2'].map((k) => [k, String(f.get(k) ?? '')]));
 	} else if (f.get('accion') === 'restaurar') {
 		if (restaurarLibro(Number(f.get('id')), u.id)) return despuesDe('/panel/biblioteca', 'Listo, el libro volvió a la biblioteca.');
 		error = 'Ese libro no estaba borrado.';
@@ -42,7 +45,7 @@ const token = Astro.locals.sesion!.tokenFormularios;
 		<h2 class="caja__titulo">Cargar un libro</h2>
 		<form method="post" class="formulario">
 			<input type="hidden" name="_token" value={token}><input type="hidden" name="accion" value="crear">
-			<CamposLibro conPrestamo={puede(u, 'verPrestamos')} />
+			<CamposLibro libro={escrito} conPrestamo={puede(u, 'verPrestamos')} />
 			<div class="formulario__acciones">
 				<button class="boton" type="submit">Guardar libro</button>
 				<button class="boton boton--secundario" type="submit" name="otro" value="1">Guardar y cargar otro</button>

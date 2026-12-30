@@ -45,14 +45,16 @@ describe('la migración del legado', () => {
 		expect(conteo()).toEqual(primera);
 	});
 
-	it('el género que Hermes cambió desde el panel no se pisa; uno que falta, se completa', { timeout: 60_000 }, () => {
+	it('el género que Hermes cambió o sacó desde el panel no se pisa; uno que falta, se completa', { timeout: 60_000 }, () => {
 		const b = new Database(join(datos, 'hermesfar.db'));
-		const [a, c] = b.prepare('SELECT id FROM libros WHERE genero IS NOT NULL ORDER BY id LIMIT 2').all() as Array<{ id: number }>;
-		b.prepare("UPDATE libros SET genero = 'Arte', subgenero = 'Música', subgenero2 = NULL WHERE id = ?").run(a.id);
+		const [a, c, d] = b.prepare('SELECT id FROM libros WHERE genero IS NOT NULL ORDER BY id LIMIT 3').all() as Array<{ id: number }>;
+		b.prepare("UPDATE libros SET genero = 'Arte', subgenero = 'Música', subgenero2 = NULL, actualizado_en = '2026-12-30T12:00:00.000Z' WHERE id = ?").run(a.id);
+		b.prepare("UPDATE libros SET genero = NULL, subgenero = NULL, subgenero2 = NULL, actualizado_en = '2026-12-30T12:00:00.000Z' WHERE id = ?").run(d.id);
 		b.prepare('UPDATE libros SET genero = NULL, subgenero = NULL, subgenero2 = NULL WHERE id = ?').run(c.id);
 		b.close();
 		expect(correr()).toContain('Géneros puestos ahora: 1.');
 		expect(contar(`SELECT COUNT(*) AS n FROM libros WHERE id = ${a.id} AND genero = 'Arte'`)).toBe(1);
 		expect(contar(`SELECT COUNT(*) AS n FROM libros WHERE id = ${c.id} AND genero IS NOT NULL`)).toBe(1);
+		expect(contar(`SELECT COUNT(*) AS n FROM libros WHERE id = ${d.id} AND genero IS NULL`)).toBe(1);
 	});
 });

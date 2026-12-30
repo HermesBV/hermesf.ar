@@ -321,8 +321,9 @@ export const migraciones: string[] = [
 		creado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
 		creado_por INTEGER REFERENCES usuarios(id)
 	) STRICT;
-	-- Los nombres ya anotados pasan a ser personas. Solo se juntan los que son iguales salvo espacios y mayúsculas: los
-	-- parecidos los decide Hermes (Préstamos → A quién le presté).
+	-- Los nombres ya anotados pasan a ser personas. Solo se juntan los iguales salvo los espacios de los bordes y las
+	-- mayúsculas sin tilde (lo que compara SQLite); los parecidos los decide Hermes (Préstamos → A quién le presté).
+	-- Al 30/12/2026 ningún préstamo tenía nombre: no se junta ninguno.
 	INSERT OR IGNORE INTO prestatarios (nombre)
 		SELECT trim(a_quien) FROM prestamos WHERE trim(a_quien) <> '' ORDER BY id;
 	ALTER TABLE prestamos ADD COLUMN prestatario_id INTEGER REFERENCES prestatarios(id);
