@@ -7,7 +7,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { db, escribirContenido, ahora } from './db.ts';
-import { rutaArchivo, type Archivo } from './media.ts';
+import { type Archivo, borrarDelDisco, rutaArchivo, soltarArchivo } from './media.ts';
 import { slugDe } from './texto.ts';
 import type { Resultado } from './acceso/tipos.ts';
 
@@ -209,16 +209,33 @@ export const crearObra = async (d: DatosObra, archivo: Archivo | null): Promise<
 /** Edita una obra. El slug (y por lo tanto su dirección pública) no cambia. Con `archivo`, lo reemplaza. */
 export const editarObra = async (id: number, d: DatosObra, archivo: Archivo | null): Promise<boolean> => {
 	const minutos = archivo ? await minutosDeLectura(archivo) : null;
-	return escribirContenido((b) => {
+	let aBorrar: string[] = [];
+	const hecho = escribirContenido((b) => {
+		const anterior = (b.prepare('SELECT archivo_id FROM obras WHERE id = ?').get(id) as { archivo_id: number | null } | undefined)?.archivo_id ?? null;
 		const cambios = b.prepare(`UPDATE obras SET tipo = ?, titulo = ?, serie = ?, numero = ?, fecha = ?, lugar = ?, resumen_md = ?, publicada = ?, rol = ?, actualizada_en = ? WHERE id = ?`)
 			.run(d.tipo, d.titulo, d.serie, d.numero, d.fecha, d.lugar, d.resumen_md, d.publicada ? 1 : 0, d.rol, ahora(), id).changes;
-		if (cambios && archivo) b.prepare('UPDATE obras SET archivo_id = ?, minutos_lectura = ? WHERE id = ?').run(archivo.id, minutos, id);
+		if (cambios && archivo) {
+			b.prepare('UPDATE obras SET archivo_id = ?, minutos_lectura = ? WHERE id = ?').run(archivo.id, minutos, id);
+			if (anterior !== archivo.id) aBorrar = soltarArchivo(b, anterior);
+		}
 		return cambios === 1;
 	});
+	borrarDelDisco(aBorrar);
+	return hecho;
 };
 
-export const borrarObra = (id: number): boolean =>
-	escribirContenido((b) => b.prepare('DELETE FROM obras WHERE id = ?').run(id).changes === 1);
+/** Borra la obra y, si ninguna otra lo usa, su archivo: deja de estar en /media y en el disco. */
+export const borrarObra = (id: number): boolean => {
+	let aBorrar: string[] = [];
+	const hecho = escribirContenido((b) => {
+		const archivoId = (b.prepare('SELECT archivo_id FROM obras WHERE id = ?').get(id) as { archivo_id: number | null } | undefined)?.archivo_id ?? null;
+		if (b.prepare('DELETE FROM obras WHERE id = ?').run(id).changes !== 1) return false;
+		aBorrar = soltarArchivo(b, archivoId);
+		return true;
+	});
+	borrarDelDisco(aBorrar);
+	return hecho;
+};
 
 // --- Archivos sueltos (imágenes para los textos) ----------------------------------------------------------------
 

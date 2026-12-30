@@ -6,6 +6,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { carpetaMedia } from '../src/lib/config.ts';
 import { abrirBase, usarBase, db } from '../src/lib/db.ts';
 import { crearSesion } from '../src/lib/acceso/sesiones.ts';
 import { crearUsuario, nuevoIdWebauthn } from '../src/lib/acceso/usuarios.ts';
@@ -269,6 +271,26 @@ describe('la edición del contenido, solo para el admin', () => {
 		expect(archivo.status).toBe(200);
 		expect(archivo.headers.get('content-type')).toBe('application/pdf');
 		expect(archivo.headers.get('content-disposition')).toContain('prueba.pdf');
+	});
+
+	it('/media sirve el archivo de una obra solo mientras se ve, y borrar la obra borra el archivo', async () => {
+		const pdf = new Blob(['%PDF-1.4\n% una obra que se va a ocultar\n'], { type: 'application/pdf' });
+		expect((await pedir('/panel/escritos', { ...multipart({ _token: admin.token, tipo: 'escrito', titulo: 'Obra que se oculta', fecha: '2026-12', lugar: 'Pruebas', publicada: 'si', archivo: pdf }, 'oculta.pdf'), como: admin })).status).toBe(303);
+		const o = db().prepare("SELECT o.id, a.sha256 FROM obras o JOIN archivos a ON a.id = o.archivo_id WHERE o.titulo = 'Obra que se oculta'").get() as { id: number; sha256: string };
+		const media = `/media/${o.sha256}.pdf`;
+		expect((await pedir(media)).status).toBe(200);
+		expect((await pedir(media)).headers.get('cache-control')).toContain('max-age=0');
+		// Oculta: el visitante no la baja; el admin, sí.
+		const datos = { _token: admin.token, accion: 'guardar', tipo: 'escrito', titulo: 'Obra que se oculta', fecha: '2026-12', lugar: 'Pruebas' };
+		expect((await pedir(`/panel/escritos/${o.id}`, { ...formulario(datos), como: admin })).status).toBe(303);
+		expect((db().prepare('SELECT publicada FROM obras WHERE id = ?').get(o.id) as { publicada: number }).publicada).toBe(0);
+		expect((await pedir(media)).status).toBe(404);
+		expect((await pedir(media, { como: admin })).status).toBe(200);
+		// Borrada: no la baja nadie, y el archivo ya no está ni en la base ni en el disco.
+		expect((await pedir(`/panel/escritos/${o.id}`, { ...formulario({ _token: admin.token, accion: 'borrar' }), como: admin })).status).toBe(303);
+		expect((await pedir(media, { como: admin })).status).toBe(404);
+		expect(db().prepare('SELECT 1 FROM archivos WHERE sha256 = ?').get(o.sha256)).toBeUndefined();
+		expect(existsSync(join(carpetaMedia, `${o.sha256}.pdf`))).toBe(false);
 	});
 
 	it('una imagen que en realidad es SVG o HTML se rechaza y no se guarda', async () => {

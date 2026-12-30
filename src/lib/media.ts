@@ -136,6 +136,26 @@ export const leerArchivo = (b: Base, id: number): Archivo | null =>
 
 export const rutaArchivo = (a: Pick<Archivo, 'sha256' | 'extension'>): string => join(carpetaMedia, `${a.sha256}.${a.extension}`);
 
+/**
+ * Quita de la base un PDF o una presentación que ya no es de ninguna obra, y devuelve sus rutas en disco para borrarlas
+ * después de la transacción (`borrarDelDisco`). Las imágenes no se tocan: un texto puede tenerlas puestas.
+ */
+export const soltarArchivo = (b: Base, id: number | null): string[] => {
+	if (!id) return [];
+	const a = leerArchivo(b, id);
+	if (!a || esImagen(a.tipo)) return [];
+	const usado = b.prepare("SELECT EXISTS (SELECT 1 FROM obras WHERE archivo_id = ?) OR EXISTS (SELECT 1 FROM ajustes WHERE clave = 'foto' AND valor = CAST(? AS TEXT)) AS si").get(id, id) as { si: number };
+	if (usado.si) return [];
+	b.prepare('DELETE FROM archivos WHERE id = ?').run(id);
+	return [rutaArchivo(a), ...a.variantes.map((v) => join(carpetaMedia, v.archivo))];
+};
+
+export const borrarDelDisco = (rutas: string[]): void => {
+	for (const r of rutas) {
+		try { rmSync(r, { force: true }); } catch (e) { console.error(`No se pudo borrar ${r}:`, e); }
+	}
+};
+
 /** La URL pública de una variante o del original (servidas desde /media, con caché larga). */
 export const urlMedia = (archivo: string): string => `/media/${archivo}`;
 
